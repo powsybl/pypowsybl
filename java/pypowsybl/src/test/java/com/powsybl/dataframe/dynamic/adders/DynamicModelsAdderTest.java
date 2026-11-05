@@ -54,8 +54,7 @@ class DynamicModelsAdderTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("equipmentDataProvider")
-    void testEquipmentsAdder(String category, Network network, String staticId) {
-        String expectedModelName = DynamicMappingHandler.getSupportedModels(category).stream().findFirst().orElse("");
+    void testEquipmentsAdder(String category, Network network, String staticId, String expectedModelName) {
         dataframe.addSeries(STATIC_ID, true, new TestStringSeries(staticId));
         dataframe.addSeries(PARAMETER_SET_ID, false, new TestStringSeries("eq_par"));
         dataframe.addSeries(MODEL_NAME, false, new TestStringSeries(expectedModelName));
@@ -164,26 +163,26 @@ class DynamicModelsAdderTest {
 
     private static Stream<Arguments> equipmentDataProvider() {
         return Stream.of(
-                Arguments.of("Load", EurostagTutorialExample1Factory.create(), "LOAD"),
-                Arguments.of("LoadOneTransformer", EurostagTutorialExample1Factory.create(), "LOAD"),
-                Arguments.of("LoadOneTransformerTapChanger", EurostagTutorialExample1Factory.create(), "LOAD"),
-                Arguments.of("LoadTwoTransformers", EurostagTutorialExample1Factory.create(), "LOAD"),
-                Arguments.of("LoadTwoTransformersTapChangers", EurostagTutorialExample1Factory.create(), "LOAD"),
-                Arguments.of("SimplifiedGenerator", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("SynchronizedGenerator", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("SynchronousGenerator", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("Wecc", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("GridFormingConverter", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("SignalNGenerator", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("Transformer", EurostagTutorialExample1Factory.create(), "NGEN_NHV1"),
-                Arguments.of("StaticVarCompensator", SvcTestCaseFactory.create(), "SVC2"),
-                Arguments.of("Line", EurostagTutorialExample1Factory.create(), "NHV1_NHV2_1"),
-                Arguments.of("Bus", EurostagTutorialExample1Factory.create(), "NHV1"),
-                Arguments.of("InfiniteBus", EurostagTutorialExample1Factory.create(), "NHV1"),
-                Arguments.of("HvdcP", HvdcTestNetwork.createVsc(), "L"),
-                Arguments.of("HvdcVsc", HvdcTestNetwork.createVsc(), "L"),
-                Arguments.of("InertialGrid", EurostagTutorialExample1Factory.create(), "GEN"),
-                Arguments.of("Shunt", ShuntTestCaseFactory.create(), "SHUNT")
+                Arguments.of("Load", EurostagTutorialExample1Factory.create(), "LOAD", "LoadAlphaBeta"),
+                Arguments.of("LoadOneTransformer", EurostagTutorialExample1Factory.create(), "LOAD", "LoadOneTransformer"),
+                Arguments.of("LoadOneTransformerTapChanger", EurostagTutorialExample1Factory.create(), "LOAD", "LoadOneTransformerTapChanger"),
+                Arguments.of("LoadTwoTransformers", EurostagTutorialExample1Factory.create(), "LOAD", "LoadTwoTransformers"),
+                Arguments.of("LoadTwoTransformersTapChangers", EurostagTutorialExample1Factory.create(), "LOAD", "LoadTwoTransformersTapChangers"),
+                Arguments.of("SimplifiedGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorAlphaBeta"),
+                Arguments.of("SynchronizedGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorPQ"),
+                Arguments.of("SynchronousGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorSynchronousFourWindings"),
+                Arguments.of("Wecc", EurostagTutorialExample1Factory.create(), "GEN", "WTG4AWeccCurrentSource"),
+                Arguments.of("GridFormingConverter", EurostagTutorialExample1Factory.create(), "GEN", "GridFormingConverterDroopControl"),
+                Arguments.of("SignalNGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorPVSignalN"),
+                Arguments.of("Transformer", EurostagTutorialExample1Factory.create(), "NGEN_NHV1", "TransformerFixedRatio"),
+                Arguments.of("StaticVarCompensator", SvcTestCaseFactory.create(), "SVC2", "StaticVarCompensator"),
+                Arguments.of("Line", EurostagTutorialExample1Factory.create(), "NHV1_NHV2_1", "Line"),
+                Arguments.of("Bus", EurostagTutorialExample1Factory.create(), "NHV1", "Bus"),
+                Arguments.of("InfiniteBus", EurostagTutorialExample1Factory.create(), "NHV1", "InfiniteBus"),
+                Arguments.of("HvdcP", HvdcTestNetwork.createVsc(), "L", "HvdcPV"),
+                Arguments.of("HvdcVsc", HvdcTestNetwork.createVsc(), "L", "HvdcVsc"),
+                Arguments.of("InertialGrid", EurostagTutorialExample1Factory.create(), "GEN", "InertialGrid"),
+                Arguments.of("Shunt", ShuntTestCaseFactory.create(), "SHUNT", "ShuntB")
                 );
     }
 

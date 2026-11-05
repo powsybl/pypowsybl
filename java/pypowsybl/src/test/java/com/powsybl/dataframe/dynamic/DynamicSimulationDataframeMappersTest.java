@@ -114,8 +114,9 @@ class DynamicSimulationDataframeMappersTest {
         Collection<ModelInfo> infos = DynamicMappingHandler.getSupportedModelsInformation("SimplifiedGenerator");
         List<Series> series = createSeries(DynamicSimulationDataframeMappersUtils.supportedModelsDataFrameMapper(), infos);
         assertThat(series).satisfiesExactly(
-                names -> assertThat(names.getStrings()).containsExactly("GeneratorFictitious", "GeneratorPVFixed"),
+                names -> assertThat(names.getStrings()).containsExactly("GeneratorAlphaBeta", "GeneratorFictitious", "GeneratorPVFixed"),
                 desc -> assertThat(desc.getStrings()).containsExactly("Simplified generator model with voltage-dependent active and reactive power.",
+                        "Simplified generator model with voltage-dependent active and reactive power.",
                         "Simplified generator model with fixed active and reactive power."));
     }
 
@@ -127,11 +128,12 @@ class DynamicSimulationDataframeMappersTest {
                 .toList();
         List<Series> series = createSeries(DynamicSimulationDataframeMappersUtils.allSupportedModelsDataFrameMapper(), adders);
         assertThat(series).satisfiesExactly(
-                names -> assertThat(names.getStrings()).containsExactly("Line", "GeneratorFictitious", "GeneratorPVFixed"),
+                names -> assertThat(names.getStrings()).containsExactly("Line", "GeneratorAlphaBeta", "GeneratorFictitious", "GeneratorPVFixed"),
                 desc -> assertThat(desc.getStrings()).containsExactly("Standard line.",
                         "Simplified generator model with voltage-dependent active and reactive power.",
+                        "Simplified generator model with voltage-dependent active and reactive power.",
                         "Simplified generator model with fixed active and reactive power."),
-                cat -> assertThat(cat.getStrings()).containsExactly("Line", "SimplifiedGenerator", "SimplifiedGenerator"));
+                cat -> assertThat(cat.getStrings()).containsExactly("Line", "SimplifiedGenerator", "SimplifiedGenerator", "SimplifiedGenerator"));
     }
 
     @Test
