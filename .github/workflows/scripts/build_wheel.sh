@@ -13,11 +13,11 @@ PGO_BUILD="${PGO_BUILD:-true}"
 if [ -n "${PYPOWSYBL_NATIVE_BUILD_DIR:-}" ]; then
     echo "Packaging cached native libraries from $PYPOWSYBL_NATIVE_BUILD_DIR"
     # shellcheck disable=SC2086
-    uv build
+    uv build --wheel --out-dir dist
 elif [ "$PGO_BUILD" != "true" ]; then
     echo "PGO_BUILD=$PGO_BUILD: building native libraries"
     # shellcheck disable=SC2086
-    uv build
+    uv build --wheel --out-dir dist
 else
     echo "Building native libraries with profile-guided optimization"
     tools/pgo/build_pgo.sh
