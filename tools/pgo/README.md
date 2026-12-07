@@ -32,7 +32,6 @@ Options:
 
 - `PYTHON=<interpreter>` to select the Python used for the build (default: `python3`).
 - `PGO_PROFILE=<file.iprof>` to skip the first two steps and build directly with an existing profile.
-- `BDIST_WHEEL_ARGS="..."` to forward extra arguments to `setup.py bdist_wheel`.
 - Any other argument is forwarded to the workload, for example `--iterations 10` or
   `--cases /path/to/real_grid.zip` to add your own CGMES files to the training set (recommended,
   the bundled test cases are small).

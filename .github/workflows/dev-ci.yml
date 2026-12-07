@@ -64,13 +64,7 @@ jobs:
         uses: ./.github/actions/setup-before-build
         with:
           cache-prefix: ${{ matrix.config.name }}
-          python-already-available: ${{ (matrix.config.name == 'linux' || matrix.config.name == 'linux-arm64') && 'true' || 'false' }}
           python-version: ${{ matrix.python.version }}
-          python-command: ${{ env.PYTHON }}
-
-      - name: Setup path
-        if: (matrix.config.name == 'linux' || matrix.config.name == 'linux-arm64')
-        run: echo "/opt/python/${{ matrix.python.name }}-${{ matrix.python.abi }}/bin/" >> $GITHUB_PATH
 
       - name: Install Ipopt (Linux, via micromamba)
         if: (matrix.config.name == 'linux' || matrix.config.name == 'linux-arm64')
@@ -90,44 +84,39 @@ jobs:
           echo "PATH=$env:USERPROFILE\miniconda\Library\bin;$env:PATH" >> $env:GITHUB_ENV
 
       - name: Build wheel
-        env:
-          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.config.macosx_deployment_target }}
         run: |
-          BDIST_WHEEL_ARGS="${{ matrix.config.bdist_wheel_args }}" .github/workflows/scripts/build_wheel.sh
+          .github/workflows/scripts/build_wheel.sh
           if [ "${{ matrix.config.name }}" == "linux" ] || [ "${{ matrix.config.name }}" == "linux-arm64" ]; then
-            auditwheel repair dist/*.whl
+            uv run auditwheel repair dist/*.whl
           fi
 
       - name: Run basic pypowsybl import (in isolated venv)
         working-directory: ./tests
         shell: bash
         run: |
-          ${{ env.PYTHON }} -m venv "${RUNNER_TEMP:-/tmp}/wheel-only-venv"
           VENV_DIR="${RUNNER_TEMP:-/tmp}/wheel-only-venv"
-          if [ -x "$VENV_DIR/bin/python" ]; then
-            VENV_PY="$VENV_DIR/bin/python"
-          else
-            VENV_PY="$VENV_DIR/Scripts/python.exe"
-          fi
-          "$VENV_PY" -m pip install --upgrade pip
-          "$VENV_PY" -m pip install ../${{ matrix.config.wheel-dir }}/*.whl
-          "$VENV_PY" basic_import_test.py
+          export UV_PROJECT_ENVIRONMENT=$VENV_DIR
+          uv venv
+          source "$VENV_DIR/bin/activate"
+          uv pip --active install ../${{ matrix.config.wheel-dir }}/*.whl 
+          uv run --active basic_import_test.py
+          deactivate
 
       - name: Install wheel
         run: |
           WHEEL_FILE=$(ls ${{ matrix.config.wheel-dir }}/*.whl | head -n 1)
-          ${{ env.PYTHON }} -m pip install "${WHEEL_FILE}[pandapower, opf]" --user
+          uv pip install "${WHEEL_FILE}[pandapower, opf]" --user
 
       - name: Run GraalVM options test
         working-directory: ./tests
-        run: ${{ env.PYTHON }} graalvm_options_test.py
+        run: uv run graalvm_options_test.py
 
       - name: Run tests
         working-directory: ./tests # Run in subdir to use installed lib, not sources
-        run: ${{ env.PYTHON }} -m pytest
+        run: uv run pytest
 
       - name: Type checking
-        run: mypy -p pypowsybl
+        run: uv run mypy
 
       - name: Run doc examples
         working-directory: ./docs
@@ -161,9 +150,6 @@ jobs:
       - name: Install Linux Packages
         run: dnf install -y wget
 
-      - name: Setup path
-        run: echo "/opt/python/${{ env.PYTHON_VERSION }}-${{ env.PYTHON_VERSION }}/bin/" >> $GITHUB_PATH
-
       - name: Setup environment
         uses: ./.github/actions/setup-before-build
         with:
@@ -178,15 +164,15 @@ jobs:
 
       - name: Install the package
         run: |
-          pip install -e .[pandapower,opf]
+          uv sync --all-extras
 
       - name: Generate coverage
         run: |
-          coverage run -m pytest tests/
-          coverage xml
+          uv run coverage run -m pytest tests/
+          uv run coverage xml
 
       - name: Linting
-        run: pylint pypowsybl
+        run: uv run pylint pypowsybl
 
       - name: Sonar analysis
         uses: SonarSource/sonarqube-scan-action@299e4b793aaa83bf2aba7c9c14bedbb485688ec4 # v7.1.0
