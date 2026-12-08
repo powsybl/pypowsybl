@@ -122,7 +122,7 @@ jobs:
         run: | #Unzip binaries.zip produced by setup.py and try to build only the cpp API and bindings with it
           unzip binaries.zip && mkdir build && cd build
           PYBIND11_CMAKE_DIR=$(uv run --no-sync python -m pybind11 --cmakedir)
-          uv run cmake $GITHUB_WORKSPACE/cpp  -DBUILD_PYPOWSYBL_JAVA=OFF -DPYPOWSYBL_JAVA_LIBRARY_DIR=$GITHUB_WORKSPACE/dist/lib -DPYPOWSYBL_JAVA_INCLUDE_DIR=$GITHUB_WORKSPACE/dist/include -Dpybind11_DIR=${PYBIND11_CMAKE_DIR}
+          uv run cmake $GITHUB_WORKSPACE/cpp  -DBUILD_PYPOWSYBL_JAVA=OFF -DPYPOWSYBL_JAVA_LIBRARY_DIR=$GITHUB_WORKSPACE/dist/lib -DPYPOWSYBL_JAVA_INCLUDE_DIR=$GITHUB_WORKSPACE/dist/include
           uv run cmake --build . --config Release
 
   sonar_python:
