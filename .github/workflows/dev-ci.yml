@@ -94,10 +94,8 @@ jobs:
         working-directory: ./tests
         shell: bash
         run: |
-          VENV_DIR="${RUNNER_TEMP:-/tmp}/wheel-only-venv"
-          export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
-          uv venv
-          source "$VENV_DIR/bin/activate"
+          uv venv test-isolated
+          source test-isolated/bin/activate
           uv pip --active install ../${{ matrix.config.wheel-dir }}/*.whl 
           uv run --active basic_import_test.py
           deactivate
@@ -105,15 +103,14 @@ jobs:
       - name: Install wheel
         run: |
           WHEEL_FILE=$(ls ${{ matrix.config.wheel-dir }}/*.whl | head -n 1)
-          uv pip install "${WHEEL_FILE}[pandapower, opf]" --user
+          uv pip install "${WHEEL_FILE}[pandapower, opf]"
 
       - name: Run GraalVM options test
         working-directory: ./tests
-        run: uv run graalvm_options_test.py
+        run: uv run --no-sync graalvm_options_test.py
 
       - name: Run tests
-        working-directory: ./tests # Run in subdir to use installed lib, not sources
-        run: uv run pytest
+        run: uv run --no-sync pytest
 
       - name: Type checking
         run: uv run mypy
