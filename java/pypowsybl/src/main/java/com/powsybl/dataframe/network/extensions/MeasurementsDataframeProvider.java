@@ -45,7 +45,7 @@ public class MeasurementsDataframeProvider extends AbstractSingleDataframeNetwor
     @Override
     public ExtensionInformation getExtensionInformation() {
         return new ExtensionInformation(Measurements.NAME, "Provides measurements about a specific equipment",
-                "index : element_id (str),id (str), type (str), standard_deviation (float), value (float), valid (bool)");
+                "index : element_id (str),id (str), type (str), side (str), standard_deviation (float), value (float), valid (bool), properties (str)");
     }
 
     @Override
@@ -58,6 +58,7 @@ public class MeasurementsDataframeProvider extends AbstractSingleDataframeNetwor
                 .doubles(STANDARD_DEVIATION, MeasurementInformation::getStandardDeviation)
                 .doubles(VALUE, MeasurementInformation::getValue)
                 .booleans(VALID, MeasurementInformation::isValid)
+                .strings(MeasurementProperties.PROPERTIES, MeasurementInformation::getProperties)
                 .build();
     }
 
@@ -92,6 +93,7 @@ public class MeasurementsDataframeProvider extends AbstractSingleDataframeNetwor
         private final double value;
         private final double standardDeviation;
         private final boolean valid;
+        private final String properties;
 
         public MeasurementInformation(Measurement measurement, String elementId) {
             this.elementId = elementId;
@@ -101,6 +103,7 @@ public class MeasurementsDataframeProvider extends AbstractSingleDataframeNetwor
             this.value = measurement.getValue();
             this.standardDeviation = measurement.getStandardDeviation();
             this.valid = measurement.isValid();
+            this.properties = MeasurementProperties.toJson(measurement.getPropertyNames(), measurement::getProperty);
         }
 
         public String getId() {
@@ -129,6 +132,10 @@ public class MeasurementsDataframeProvider extends AbstractSingleDataframeNetwor
 
         public boolean isValid() {
             return valid;
+        }
+
+        public String getProperties() {
+            return properties;
         }
     }
 }

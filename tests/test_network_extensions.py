@@ -295,14 +295,16 @@ def test_measurements():
     assert e.standard_deviation == 2.0
     assert e.value == 100.0
     assert e.valid
+    assert e.properties == ''
     n.create_extensions(extension_name, id=['measurement2', 'measurement3'], element_id=[element_id, element_id],
                         type=['REACTIVE_POWER', 'ACTIVE_POWER'], value=[200, 180], standard_deviation=[21, 23],
-                        valid=[True, True])
+                        valid=[True, True], properties=['{"source": "scada", "factor": "0.5"}', ''])
     e = n.get_extensions(extension_name).loc[element_id]
     expected = pd.DataFrame(index=pd.Series(name='element_id', data=['LD1', 'LD1']),
-                            columns=['id', 'type', 'side', 'standard_deviation', 'value', 'valid'],
-                            data=[['measurement2', 'REACTIVE_POWER', '', 21, 200, True],
-                                  ['measurement3', 'ACTIVE_POWER', '', 23, 180, True]])
+                            columns=['id', 'type', 'side', 'standard_deviation', 'value', 'valid', 'properties'],
+                            data=[['measurement2', 'REACTIVE_POWER', '', 21, 200, True,
+                                   '{"factor":"0.5","source":"scada"}'],
+                                  ['measurement3', 'ACTIVE_POWER', '', 23, 180, True, '']])
     pd.testing.assert_frame_equal(expected, e, check_dtype=False)
     n.remove_extensions(extension_name, [element_id])
     assert n.get_extensions(extension_name).empty
@@ -314,11 +316,13 @@ def test_discrete_measurements():
     extensions = n.get_extensions(extension_name)
     assert extensions.empty
     n.create_extensions(extension_name, id='TWT_TAP_TS', element_id='TWT', type='TAP_POSITION',
-                        tap_changer='PHASE_TAP_CHANGER', value_type='INT', value='17', valid=True)
+                        tap_changer='PHASE_TAP_CHANGER', value_type='INT', value='17', valid=True,
+                        properties='{"source": "scada"}')
     extensions = n.get_extensions(extension_name)
     expected = pd.DataFrame(index=pd.Series(name='element_id', data=['TWT']),
-                            columns=['id', 'type', 'tap_changer', 'value_type', 'value', 'valid'],
-                            data=[['TWT_TAP_TS', 'TAP_POSITION', 'PHASE_TAP_CHANGER', 'INT', '17', True]])
+                            columns=['id', 'type', 'tap_changer', 'value_type', 'value', 'valid', 'properties'],
+                            data=[['TWT_TAP_TS', 'TAP_POSITION', 'PHASE_TAP_CHANGER', 'INT', '17', True,
+                                   '{"source":"scada"}']])
     pd.testing.assert_frame_equal(expected, extensions, check_dtype=False)
 
 

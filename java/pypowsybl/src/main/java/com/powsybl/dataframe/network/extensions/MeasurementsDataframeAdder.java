@@ -37,7 +37,8 @@ public class MeasurementsDataframeAdder extends AbstractSimpleAdder {
             SeriesMetadata.strings(SIDE),
             SeriesMetadata.doubles(STANDARD_DEVIATION),
             SeriesMetadata.doubles(VALUE),
-            SeriesMetadata.booleans(VALID)
+            SeriesMetadata.booleans(VALID),
+            SeriesMetadata.strings(MeasurementProperties.PROPERTIES)
     );
 
     private static class MeasurementsSeries {
@@ -48,6 +49,7 @@ public class MeasurementsDataframeAdder extends AbstractSimpleAdder {
         private final DoubleSeries value;
         private final DoubleSeries standardDeviation;
         private final IntSeries valid;
+        private final StringSeries properties;
         private final Map<String, Measurements> measurementsMap = new HashMap<>();
 
         MeasurementsSeries(UpdatingDataframe dataframe) {
@@ -58,6 +60,7 @@ public class MeasurementsDataframeAdder extends AbstractSimpleAdder {
             this.value = dataframe.getDoubles(VALUE);
             this.standardDeviation = dataframe.getDoubles(STANDARD_DEVIATION);
             this.valid = dataframe.getInts(VALID);
+            this.properties = dataframe.getStrings(MeasurementProperties.PROPERTIES);
         }
 
         void create(int row) {
@@ -70,6 +73,7 @@ public class MeasurementsDataframeAdder extends AbstractSimpleAdder {
             SeriesUtils.applyIfPresent(value, row, adder::setValue);
             SeriesUtils.applyIfPresent(standardDeviation, row, adder::setStandardDeviation);
             SeriesUtils.applyBooleanIfPresent(valid, row, adder::setValid);
+            SeriesUtils.applyIfPresent(properties, row, json -> MeasurementProperties.parse(json).forEach(adder::putProperty));
             adder.add();
         }
 

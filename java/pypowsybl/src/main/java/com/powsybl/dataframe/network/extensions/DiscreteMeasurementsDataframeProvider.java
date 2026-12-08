@@ -44,7 +44,7 @@ public class DiscreteMeasurementsDataframeProvider extends AbstractSingleDatafra
     @Override
     public ExtensionInformation getExtensionInformation() {
         return new ExtensionInformation(DiscreteMeasurements.NAME, "Provides discrete measurements about a specific equipment",
-                "index : element_id (str),id (str), type (str), tap_changer (str), value_type (str), value (str), valid (bool)");
+                "index : element_id (str),id (str), type (str), tap_changer (str), value_type (str), value (str), valid (bool), properties (str)");
     }
 
     @Override
@@ -57,6 +57,7 @@ public class DiscreteMeasurementsDataframeProvider extends AbstractSingleDatafra
                 .strings(VALUE_TYPE, info -> info.getValueType().toString())
                 .strings(VALUE, DiscreteMeasurementInformation::getValue)
                 .booleans(VALID, DiscreteMeasurementInformation::isValid)
+                .strings(MeasurementProperties.PROPERTIES, DiscreteMeasurementInformation::getProperties)
                 .build();
     }
 
@@ -98,6 +99,7 @@ public class DiscreteMeasurementsDataframeProvider extends AbstractSingleDatafra
         private final DiscreteMeasurement.ValueType valueType;
         private final String value;
         private final boolean valid;
+        private final String properties;
 
         public DiscreteMeasurementInformation(DiscreteMeasurement measurement, String elementId) {
             this.elementId = elementId;
@@ -112,6 +114,7 @@ public class DiscreteMeasurementsDataframeProvider extends AbstractSingleDatafra
                 case STRING -> measurement.getValueAsString();
             };
             this.valid = measurement.isValid();
+            this.properties = MeasurementProperties.toJson(measurement.getPropertyNames(), measurement::getProperty);
         }
 
         public String getId() {
@@ -140,6 +143,10 @@ public class DiscreteMeasurementsDataframeProvider extends AbstractSingleDatafra
 
         public boolean isValid() {
             return valid;
+        }
+
+        public String getProperties() {
+            return properties;
         }
     }
 }

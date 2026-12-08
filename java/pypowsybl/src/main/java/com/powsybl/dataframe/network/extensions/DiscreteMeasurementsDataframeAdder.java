@@ -38,7 +38,8 @@ public class DiscreteMeasurementsDataframeAdder extends AbstractSimpleAdder {
             SeriesMetadata.strings(DiscreteMeasurementsDataframeProvider.TAP_CHANGER),
             SeriesMetadata.strings(DiscreteMeasurementsDataframeProvider.VALUE_TYPE),
             SeriesMetadata.strings(DiscreteMeasurementsDataframeProvider.VALUE),
-            SeriesMetadata.booleans(DiscreteMeasurementsDataframeProvider.VALID)
+            SeriesMetadata.booleans(DiscreteMeasurementsDataframeProvider.VALID),
+            SeriesMetadata.strings(MeasurementProperties.PROPERTIES)
     );
 
     private static class DiscreteMeasurementsSeries {
@@ -49,6 +50,7 @@ public class DiscreteMeasurementsDataframeAdder extends AbstractSimpleAdder {
         private final StringSeries valueTypes;
         private final StringSeries values;
         private final IntSeries valids;
+        private final StringSeries properties;
         private final Map<String, DiscreteMeasurements<?>> measurementsByElementId = new HashMap<>();
 
         DiscreteMeasurementsSeries(UpdatingDataframe dataframe) {
@@ -59,6 +61,7 @@ public class DiscreteMeasurementsDataframeAdder extends AbstractSimpleAdder {
             this.valueTypes = dataframe.getStrings(DiscreteMeasurementsDataframeProvider.VALUE_TYPE);
             this.values = dataframe.getStrings(DiscreteMeasurementsDataframeProvider.VALUE);
             this.valids = dataframe.getInts(DiscreteMeasurementsDataframeProvider.VALID);
+            this.properties = dataframe.getStrings(MeasurementProperties.PROPERTIES);
         }
 
         void create(int row) {
@@ -76,6 +79,7 @@ public class DiscreteMeasurementsDataframeAdder extends AbstractSimpleAdder {
                 }
             });
             SeriesUtils.applyBooleanIfPresent(valids, row, adder::setValid);
+            SeriesUtils.applyIfPresent(properties, row, json -> MeasurementProperties.parse(json).forEach(adder::putProperty));
             adder.add();
         }
 
