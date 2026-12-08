@@ -17,7 +17,7 @@ if [ -n "${PYPOWSYBL_NATIVE_BUILD_DIR:-}" ]; then
 elif [ "$PGO_BUILD" != "true" ]; then
     echo "PGO_BUILD=$PGO_BUILD: building native libraries"
     # shellcheck disable=SC2086
-    uv build --wheel --out-dir dist
+    uv build --wheel --out-dir dist -v
 else
     echo "Building native libraries with profile-guided optimization"
     tools/pgo/build_pgo.sh

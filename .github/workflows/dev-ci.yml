@@ -95,7 +95,7 @@ jobs:
         shell: bash
         run: |
           VENV_DIR="${RUNNER_TEMP:-/tmp}/wheel-only-venv"
-          export UV_PROJECT_ENVIRONMENT=$VENV_DIR
+          export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
           uv venv
           source "$VENV_DIR/bin/activate"
           uv pip --active install ../${{ matrix.config.wheel-dir }}/*.whl 
