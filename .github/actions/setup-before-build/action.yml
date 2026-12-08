@@ -26,7 +26,7 @@ runs:
     - name: Install Python dependencies
       shell: bash
       run: |
-        uv sync --no-install-project
+        uv sync --group docs --no-install-project
 
     - name: Cache Maven repository
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae

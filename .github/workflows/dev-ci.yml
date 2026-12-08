@@ -97,7 +97,7 @@ jobs:
           uv venv test-isolated
           source test-isolated/bin/activate
           uv pip install ../${{ matrix.config.wheel-dir }}/*.whl 
-          uv run basic_import_test.py
+          uv run --active basic_import_test.py
           deactivate
 
       - name: Install wheel
