@@ -95,10 +95,8 @@ jobs:
         shell: bash
         run: |
           uv venv test-isolated
-          source test-isolated/bin/activate
-          uv pip install ../${{ matrix.config.wheel-dir }}/*.whl 
-          uv run --active basic_import_test.py
-          deactivate
+          uv pip install --python test-isolated ../${{ matrix.config.wheel-dir }}/*.whl 
+          uv run --python test-isolated basic_import_test.py
 
       - name: Install wheel
         run: |
