@@ -11,7 +11,7 @@ jobs:
     runs-on: ${{ matrix.config.os }}
     outputs:
       core-version: ${{ env.CORE_VERSION }}
-      olf-version: ${{ env.OLF_VERSION }}
+      na-version: ${{ env.NA_VERSION }}
       diagram-version: ${{ env.DIAGRAM_VERSION }}
       entsoe-version: ${{ env.ENTSOE_VERSION }}
       openrao-version: ${{ env.OPENRAO_VERSION }}
@@ -90,31 +90,31 @@ jobs:
         run: echo "CORE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
         working-directory: ./powsybl-core
 
-      # Build Open-Loadflow
-      - name: Checking for powsybl-open-loadflow snapshot branch
-        run: ${{ env.SCRIPTS_PATH }}/check_snapshot_branch.sh "https://github.com/powsybl/powsybl-open-loadflow.git" ${{ env.CORE_VERSION }}
+      # Build Network-analysis
+      - name: Checking for powsybl-network-analysis snapshot branch
+        run: ${{ env.SCRIPTS_PATH }}/check_snapshot_branch.sh "https://github.com/powsybl/powsybl-network-analysis.git" ${{ env.CORE_VERSION }}
 
-      - name: Checkout powsybl-open-loadflow sources
+      - name: Checkout powsybl-network-analysis sources
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          repository: powsybl/powsybl-open-loadflow
+          repository: powsybl/powsybl-network-analysis
           ref: ${{ env.SNAPSHOT_BRANCH }}
-          path: powsybl-open-loadflow
+          path: powsybl-network-analysis
 
       - name: Change core version in pom.xml
         run: mvn versions:set-property -Dproperty=powsybl-core.version -DnewVersion=${{ env.CORE_VERSION}} -DgenerateBackupPoms=false
-        working-directory: ./powsybl-open-loadflow
+        working-directory: ./powsybl-network-analysis
 
-      - name: Build powsybl-open-loadflow
-        id: build_olf
+      - name: Build powsybl-network-analysis
+        id: build_na
         continue-on-error: true
-        run: ${{ env.SCRIPTS_PATH }}/build_module.sh "powsybl-open-loadflow" "mvn -batch-mode --no-transfer-progress clean install" ${{ matrix.config.name }}  ${{ matrix.python.name }}
-        working-directory: ./powsybl-open-loadflow
+        run: ${{ env.SCRIPTS_PATH }}/build_module.sh "powsybl-network-analysis" "mvn -batch-mode --no-transfer-progress clean install" ${{ matrix.config.name }}  ${{ matrix.python.name }}
+        working-directory: ./powsybl-network-analysis
 
       - name: Store job result
         if: always()
         run: |
-          echo "${{ steps.build_olf.outputs.BUILD_RESULT }}" >> job_result_${{ matrix.config.name }}-${{ matrix.python.name }}.txt
+          echo "${{ steps.build_na.outputs.BUILD_RESULT }}" >> job_result_${{ matrix.config.name }}-${{ matrix.python.name }}.txt
 
       - name: Print file
         run: |
@@ -122,9 +122,9 @@ jobs:
           cat job_result_${{ matrix.config.name }}-${{ matrix.python.name }}.txt
           echo "============================================="
 
-      - name: Get OLF_VERSION
-        run: echo "OLF_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
-        working-directory: ./powsybl-open-loadflow
+      - name: Get NA_VERSION
+        run: echo "NA_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-network-analysis
 
       # Build powsybl-diagram
       - name: Checking for diagram snapshot branch
@@ -173,10 +173,10 @@ jobs:
           ref: ${{ env.SNAPSHOT_BRANCH }}
           path: powsybl-entsoe
 
-      - name: Change core/loadflow version in pom.xml
+      - name: Change core/na version in pom.xml
         run: |
           mvn versions:set-property -Dproperty=powsyblcore.version -DnewVersion=${{ env.CORE_VERSION}} -DgenerateBackupPoms=false
-          mvn versions:set-property -Dproperty=powsyblopenloadflow.version -DnewVersion=${{ env.OLF_VERSION}} -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-network-analysis.version -DnewVersion=${{ env.NA_VERSION}} -DgenerateBackupPoms=false
         working-directory: ./powsybl-entsoe
 
       - name: Build powsybl-entsoe
@@ -211,11 +211,11 @@ jobs:
           ref: ${{ env.SNAPSHOT_BRANCH }}
           path: powsybl-openrao
 
-      - name: Change core/entsoe/loadflow version in pom.xml
+      - name: Change core/entsoe/na version in pom.xml
         run: |
           mvn versions:set-property -Dproperty=powsybl.core.version -DnewVersion=${{ env.CORE_VERSION}} -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl.entsoe.version -DnewVersion=${{ env.ENTSOE_VERSION}} -DgenerateBackupPoms=false
-          mvn versions:set-property -Dproperty=powsybl.openloadflow.version -DnewVersion=${{ env.OLF_VERSION}} -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl.network.analysis.version -DnewVersion=${{ env.NA_VERSION}} -DgenerateBackupPoms=false
         working-directory: ./powsybl-openrao
 
       - name: Build powsybl-open-rao
@@ -290,7 +290,7 @@ jobs:
       # Update or install powsybl-dependencies
       - name: Update powsybl-dependencies versions
         run: |
-          mvn versions:set-property -Dproperty=powsybl-open-loadflow.version -DnewVersion=$OLF_VERSION -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-network-analysis.version -DnewVersion=$NA_VERSION -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-core.version -DnewVersion=$CORE_VERSION -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-diagram.version -DnewVersion=$DIAGRAM_VERSION -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-dynawo.version -DnewVersion=$DYNAWO_VERSION -DgenerateBackupPoms=false
