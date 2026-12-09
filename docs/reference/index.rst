@@ -15,4 +15,5 @@ of pypowsybl classes and methods.
    flowdecomposition
    dynamic
    shortcircuit
+   stateestimation
    voltage_initializer

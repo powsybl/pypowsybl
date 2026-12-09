@@ -550,6 +550,61 @@ public:
     std::vector<std::string> provider_parameters_values;
 };
 
+//=======state estimation==========
+enum class StateEstimationVoltageInitMode {
+    UNIFORM_VALUES = 0,
+    PREVIOUS_VALUES,
+    DC_VALUES
+};
+
+enum class ZeroInjectionMode {
+    IGNORED = 0,
+    HIGH_CONFIDENCE_MEASUREMENT,
+    EQUALITY_CONSTRAINT
+};
+
+enum class BusInjectionPolicy {
+    REQUIRE_ALL_METERED = 0,
+    SUM_METERED
+};
+
+enum class DuplicateMeasurementPolicy {
+    MERGE_INVERSE_VARIANCE = 0,
+    KEEP_ALL,
+    THROW
+};
+
+enum class UnobservablePolicy {
+    THROW = 0,
+    SKIP_COMPONENT,
+    ESTIMATE_OBSERVABLE_ISLANDS
+};
+
+enum class StateEstimationComponentMode {
+    MAIN_CONNECTED = 0,
+    ALL,
+    MAIN_SYNCHRONOUS
+};
+
+class StateEstimationParameters {
+public:
+    StateEstimationParameters(state_estimation_parameters* src);
+    std::shared_ptr<state_estimation_parameters> to_c_struct() const;
+
+    StateEstimationVoltageInitMode voltage_init_mode;
+    ZeroInjectionMode zero_injection_mode;
+    BusInjectionPolicy bus_injection_policy;
+    DuplicateMeasurementPolicy duplicate_measurement_policy;
+    UnobservablePolicy unobservable_policy;
+    StateEstimationComponentMode component_mode;
+    double relative_standard_deviation_floor;
+    double residual_threshold;
+    bool write_results_to_network;
+
+    std::vector<std::string> provider_parameters_keys;
+    std::vector<std::string> provider_parameters_values;
+};
+
 // RAO
 enum ObjectiveFunctionType {
     SECURE_FLOW = 0,
@@ -1110,6 +1165,23 @@ SeriesArray* getFaultResults(const JavaHandle& shortCircuitAnalysisResult, bool 
 SeriesArray* getFeederResults(const JavaHandle& shortCircuitAnalysisResult, bool withFortescueResult);
 SeriesArray* getShortCircuitLimitViolations(const JavaHandle& shortCircuitAnalysisResult);
 SeriesArray* getShortCircuitBusResults(const JavaHandle& shortCircuitAnalysisResult, bool withFortescueResult);
+
+void setDefaultStateEstimationProvider(const std::string& stateEstimationProvider);
+std::string getDefaultStateEstimationProvider();
+std::vector<std::string> getStateEstimationProviderNames();
+StateEstimationParameters* createStateEstimationParameters();
+std::vector<std::string> getStateEstimationProviderParametersNames(const std::string& stateEstimationProvider);
+JavaHandle runStateEstimation(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode);
+std::string getStateEstimationResultStatus(const JavaHandle& stateEstimationResult);
+SeriesArray* getStateEstimationComponentResults(const JavaHandle& stateEstimationResult);
+SeriesArray* getStateEstimationMeasurementResults(const JavaHandle& stateEstimationResult);
+SeriesArray* getStateEstimationQuantityAccuracies(const JavaHandle& stateEstimationResult);
+JavaHandle runObservabilityAnalysis(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode);
+std::string getObservabilityResultStatus(const JavaHandle& observabilityResult);
+std::string getObservabilityResultStatusText(const JavaHandle& observabilityResult);
+SeriesArray* getObservabilityIslands(const JavaHandle& observabilityResult);
+SeriesArray* getObservabilityElements(const JavaHandle& observabilityResult);
+SeriesArray* getObservabilityRedundancies(const JavaHandle& observabilityResult);
 
 // OpenRao
 JavaHandle createRao();

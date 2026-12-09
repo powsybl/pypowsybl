@@ -14,6 +14,7 @@ public final class PyPowsyblConfiguration {
     private static String defaultSecurityAnalysisProvider = OPEN_LOAD_FLOW;
     private static String defaultSensitivityAnalysisProvider = OPEN_LOAD_FLOW;
     private static String defaultShortCircuitAnalysisProvider = "";
+    private static String defaultStateEstimationProvider = OPEN_LOAD_FLOW;
     private static final String DEFAULT_DYNAMIC_SIMULATION_PROVIDER = "Dynawo";
 
     private PyPowsyblConfiguration() {
@@ -63,6 +64,14 @@ public final class PyPowsyblConfiguration {
 
     public static void setDefaultShortCircuitAnalysisProvider(String shortCircuitAnalysisProvider) {
         defaultShortCircuitAnalysisProvider = shortCircuitAnalysisProvider;
+    }
+
+    public static String getDefaultStateEstimationProvider() {
+        return defaultStateEstimationProvider;
+    }
+
+    public static void setDefaultStateEstimationProvider(String stateEstimationProvider) {
+        defaultStateEstimationProvider = stateEstimationProvider;
     }
 
     public static String getDefaultDynamicSimulationProvider() {
