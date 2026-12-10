@@ -22,7 +22,7 @@ set(PYPOWSYBL_JAVA_LIB ${CMAKE_SHARED_LIBRARY_PREFIX}pypowsybl-java${CMAKE_SHARE
 if (${CMAKE_SYSTEM_PROCESSOR} STREQUAL "x86_64" OR ${CMAKE_SYSTEM_PROCESSOR} STREQUAL "AMD64")
     set(OS_BITS 64)
     set(ARCH_ID "x86-64")
-elseif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL "arm64")
+elseif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL "arm64" OR ${CMAKE_SYSTEM_PROCESSOR} STREQUAL "aarch64")
     set(OS_BITS arm64)
     set(ARCH_ID "aarch64")
 else()
@@ -108,6 +108,11 @@ if(PYPOWSYBL_PGO_INSTRUMENT)
 elseif(NOT "${PYPOWSYBL_PGO_PROFILES}" STREQUAL "")
     message(STATUS "Building PGO optimized native image with profiles: ${PYPOWSYBL_PGO_PROFILES}")
     list(APPEND NATIVE_IMAGE_BUILD_OPTIONS "--pgo=${PYPOWSYBL_PGO_PROFILES}")
+endif()
+
+# Match the native library's minimum macOS version to the wheel's deployment target.
+if(APPLE AND NOT "${CMAKE_OSX_DEPLOYMENT_TARGET}" STREQUAL "")
+    list(APPEND NATIVE_IMAGE_BUILD_OPTIONS "-H:NativeLinkerOption=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
 endif()
 
 # as of GraalVM 23.0.0 G1 GC is only supported on Linux ADM64
