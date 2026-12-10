@@ -1,0 +1,208 @@
+/**
+ * Copyright (c) 2026, Elia Group (http://www.eliagroup.eu)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * SPDX-License-Identifier: MPL-2.0
+ */
+package com.powsybl.python.network;
+
+import com.powsybl.dataframe.DataframeMapper;
+import com.powsybl.dataframe.DataframeMapperBuilder;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkEventRecorder;
+import com.powsybl.iidm.network.events.*;
+import com.powsybl.python.commons.Directives;
+import com.powsybl.python.commons.PyPowsyblApiHeader.ArrayPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.ExceptionHandlerPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.SeriesPointer;
+import com.powsybl.python.commons.Util.PointerProvider;
+import org.graalvm.nativeimage.IsolateThread;
+import org.graalvm.nativeimage.ObjectHandle;
+import org.graalvm.nativeimage.ObjectHandles;
+import org.graalvm.nativeimage.c.CContext;
+import org.graalvm.nativeimage.c.function.CEntryPoint;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+
+import static com.powsybl.python.commons.Util.doCatch;
+
+/**
+ * C functions for the {@link NetworkEventRecorder} of a network.
+ * The recorder stays in the JVM. Python holds a handle to it.
+ *
+ * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
+ */
+@CContext(Directives.class)
+public final class NetworkEventRecorderCFunctions {
+
+    private NetworkEventRecorderCFunctions() {
+    }
+
+    @CEntryPoint(name = "createNetworkEventRecorder")
+    public static ObjectHandle createNetworkEventRecorder(IsolateThread thread, ExceptionHandlerPointer exceptionHandlerPtr) {
+        return doCatch(exceptionHandlerPtr, new PointerProvider<ObjectHandle>() {
+            @Override
+            public ObjectHandle get() {
+                return ObjectHandles.getGlobal().create(new NetworkEventRecorder());
+            }
+        });
+    }
+
+    @CEntryPoint(name = "addNetworkListener")
+    public static void addNetworkListener(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                          ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                network.addListener(recorder);
+            }
+        });
+    }
+
+    @CEntryPoint(name = "removeNetworkListener")
+    public static void removeNetworkListener(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                             ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                network.removeListener(recorder);
+            }
+        });
+    }
+
+    @CEntryPoint(name = "getNetworkEvents")
+    public static ArrayPointer<SeriesPointer> getNetworkEvents(IsolateThread thread, ObjectHandle recorderHandle,
+                                                               ExceptionHandlerPointer exceptionHandlerPtr) {
+        return doCatch(exceptionHandlerPtr, new PointerProvider<ArrayPointer<SeriesPointer>>() {
+            @Override
+            public ArrayPointer<SeriesPointer> get() {
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                return Dataframes.createCDataframe(networkEventsMapper(), recorder.getEvents());
+            }
+        });
+    }
+
+    @CEntryPoint(name = "resetNetworkEventRecorder")
+    public static void resetNetworkEventRecorder(IsolateThread thread, ObjectHandle recorderHandle,
+                                                 ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                recorder.reset();
+            }
+        });
+    }
+
+    /**
+     * One row for each event, in the order of {@link NetworkEventRecorder#getEvents()}.
+     * Each column gets the value of the record component with the same meaning, or no value.
+     */
+    static DataframeMapper<List<NetworkEvent>, Void> networkEventsMapper() {
+        AtomicInteger index = new AtomicInteger();
+        return new DataframeMapperBuilder<List<NetworkEvent>, NetworkEvent, Void>()
+                .itemsProvider(Function.identity())
+                .intsIndex("index", e -> index.getAndIncrement())
+                .strings("type", e -> e.getType().name())
+                .optionalStrings("id", NetworkEventRecorderCFunctions::getId)
+                .optionalStrings("extension_name", NetworkEventRecorderCFunctions::getExtensionName)
+                .optionalStrings("attribute", NetworkEventRecorderCFunctions::getAttribute)
+                .optionalStrings("variant_id", NetworkEventRecorderCFunctions::getVariantId)
+                .optionalStrings("target_variant_id", NetworkEventRecorderCFunctions::getTargetVariantId)
+                .optionalStrings("old_value", NetworkEventRecorderCFunctions::getOldValue)
+                .optionalStrings("new_value", NetworkEventRecorderCFunctions::getNewValue)
+                .optionalStrings("update_type", NetworkEventRecorderCFunctions::getUpdateType)
+                .booleans("after", NetworkEventRecorderCFunctions::isAfter)
+                .build();
+    }
+
+    private static Optional<String> getId(NetworkEvent event) {
+        return Optional.ofNullable(switch (event) {
+            case CreationNetworkEvent e -> e.id();
+            case RemovalNetworkEvent e -> e.id();
+            case UpdateNetworkEvent e -> e.id();
+            case PropertiesUpdateNetworkEvent e -> e.id();
+            case ExtensionCreationNetworkEvent e -> e.id();
+            case ExtensionRemovalNetworkEvent e -> e.id();
+            case ExtensionUpdateNetworkEvent e -> e.id();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getExtensionName(NetworkEvent event) {
+        return Optional.ofNullable(switch (event) {
+            case ExtensionCreationNetworkEvent e -> e.extensionName();
+            case ExtensionRemovalNetworkEvent e -> e.extensionName();
+            case ExtensionUpdateNetworkEvent e -> e.extensionName();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getAttribute(NetworkEvent event) {
+        return Optional.ofNullable(switch (event) {
+            case UpdateNetworkEvent e -> e.attribute();
+            case ExtensionUpdateNetworkEvent e -> e.attribute();
+            case PropertiesUpdateNetworkEvent e -> e.key();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getVariantId(NetworkEvent event) {
+        return Optional.ofNullable(switch (event) {
+            case UpdateNetworkEvent e -> e.variantId();
+            case ExtensionUpdateNetworkEvent e -> e.variantId();
+            case VariantNetworkEvent e -> e.sourceVariantId();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getTargetVariantId(NetworkEvent event) {
+        return Optional.ofNullable(event instanceof VariantNetworkEvent e ? e.targetVariantId() : null);
+    }
+
+    private static Optional<String> getOldValue(NetworkEvent event) {
+        return toOptionalString(switch (event) {
+            case UpdateNetworkEvent e -> e.oldValue();
+            case ExtensionUpdateNetworkEvent e -> e.oldValue();
+            case PropertiesUpdateNetworkEvent e -> e.oldValue();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getNewValue(NetworkEvent event) {
+        return toOptionalString(switch (event) {
+            case UpdateNetworkEvent e -> e.newValue();
+            case ExtensionUpdateNetworkEvent e -> e.newValue();
+            case PropertiesUpdateNetworkEvent e -> e.newValue();
+            default -> null;
+        });
+    }
+
+    private static Optional<String> getUpdateType(NetworkEvent event) {
+        return Optional.ofNullable(switch (event) {
+            case PropertiesUpdateNetworkEvent e -> e.updateType().name();
+            case VariantNetworkEvent e -> e.eventType().name();
+            default -> null;
+        });
+    }
+
+    private static boolean isAfter(NetworkEvent event) {
+        return switch (event) {
+            case RemovalNetworkEvent e -> e.after();
+            case ExtensionRemovalNetworkEvent e -> e.after();
+            default -> false;
+        };
+    }
+
+    private static Optional<String> toOptionalString(Object value) {
+        return Optional.ofNullable(value).map(String::valueOf);
+    }
+}

@@ -287,6 +287,21 @@ Network variants may be used to manage multiple states of the network efficientl
    Network.get_variant_ids
 
 
+Network event recording
+-----------------------
+
+A network event recorder records the creations, the removals and the changes of a network.
+
+.. autosummary::
+   :toctree: api/
+   :nosignatures:
+
+   Network.event_recorder
+   NetworkEventRecorder
+   NetworkEventRecorder.get_events
+   NetworkEventRecorder.reset
+
+
 Network elements extensions
 ---------------------------
 

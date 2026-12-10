@@ -773,6 +773,26 @@ JavaHandle flatten(const JavaHandle& network) {
     return PowsyblCaller::get()->callJava<JavaHandle>(::flatten, network);
 }
 
+JavaHandle createNetworkEventRecorder() {
+    return PowsyblCaller::get()->callJava<JavaHandle>(::createNetworkEventRecorder);
+}
+
+void addNetworkListener(const JavaHandle& network, const JavaHandle& recorder) {
+    PowsyblCaller::get()->callJava<>(::addNetworkListener, network, recorder);
+}
+
+void removeNetworkListener(const JavaHandle& network, const JavaHandle& recorder) {
+    PowsyblCaller::get()->callJava<>(::removeNetworkListener, network, recorder);
+}
+
+SeriesArray* getNetworkEvents(const JavaHandle& recorder) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getNetworkEvents, recorder));
+}
+
+void resetNetworkEventRecorder(const JavaHandle& recorder) {
+    PowsyblCaller::get()->callJava<>(::resetNetworkEventRecorder, recorder);
+}
+
 void applySolvedValues(const JavaHandle& network) {
     PowsyblCaller::get()->callJava(::applySolvedValues, network);
 }

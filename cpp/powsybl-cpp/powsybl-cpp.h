@@ -692,6 +692,16 @@ JavaHandle detachSubNetwork(const JavaHandle& subNetwork);
 
 JavaHandle flatten(const JavaHandle& network);
 
+JavaHandle createNetworkEventRecorder();
+
+void addNetworkListener(const JavaHandle& network, const JavaHandle& recorder);
+
+void removeNetworkListener(const JavaHandle& network, const JavaHandle& recorder);
+
+SeriesArray* getNetworkEvents(const JavaHandle& recorder);
+
+void resetNetworkEventRecorder(const JavaHandle& recorder);
+
 void applySolvedValues(const JavaHandle& network);
 
 void applySolvedTapPositionAndSolvedSectionCount(const JavaHandle& network);
