@@ -355,6 +355,16 @@ PYBIND11_MODULE(_pypowsybl, m) {
 
     m.def("flatten", &pypowsybl::flatten, "Remove the subnetworks structure from the current network", py::arg("network"));
 
+    m.def("create_network_event_recorder", &pypowsybl::createNetworkEventRecorder, "Create a network event recorder");
+
+    m.def("add_network_listener", &pypowsybl::addNetworkListener, "Add a network event recorder as a listener of a network", py::arg("network"), py::arg("recorder"));
+
+    m.def("remove_network_listener", &pypowsybl::removeNetworkListener, "Remove a network event recorder from the listeners of a network", py::arg("network"), py::arg("recorder"));
+
+    m.def("get_network_events", &pypowsybl::getNetworkEvents, "Get the events of a network event recorder", py::arg("recorder"));
+
+    m.def("reset_network_event_recorder", &pypowsybl::resetNetworkEventRecorder, "Remove all the events of a network event recorder", py::arg("recorder"));
+
     m.def("apply_solved_values", &pypowsybl::applySolvedValues, "Copy solved values to input", py::arg("network"));
 
     m.def("apply_solved_tap_and_section_count_values", &pypowsybl::applySolvedTapPositionAndSolvedSectionCount, "Copy solved values of tap position and section count to input", py::arg("network"));

@@ -49,6 +49,7 @@ from .nad_profile import NadProfile
 from .sld_profile import SldProfile
 from .svg import Svg
 from .util import create_data_frame_from_series_array, ParamsDict
+from .network_event_recorder import NetworkEventRecorder
 
 
 class WorkingVariantScope:
@@ -5016,6 +5017,32 @@ class Network:  # pylint: disable=too-many-public-methods
 
     def working_variant(self, variant_id: str) -> WorkingVariantScope:
         return WorkingVariantScope(self, variant_id)
+
+    def event_recorder(self) -> NetworkEventRecorder:
+        """
+        Create a recorder of the events of this network.
+
+        Use the recorder in a ``with`` block. At the start of the block, the recorder becomes a listener
+        of the network. At the end of the block, the recorder stops to be a listener.
+        The recorder keeps its events after the block.
+
+        The recorder listens to the Java network of this network at the start of the block.
+        :meth:`flatten` keeps this Java network, thus the recording continues.
+        :meth:`detach`, :meth:`merge` and pickle give a new Java network. The new network has no listener.
+
+        Returns:
+            A new recorder, with no events.
+
+        Examples:
+
+            .. code-block:: python
+
+                with network.event_recorder() as recorder:
+                    network.update_loads(id='LOAD', p0=610.0)
+                    network.update_generators(id='GEN', target_p=650.0)
+                events = recorder.get_events()
+        """
+        return NetworkEventRecorder(self)
 
     def remove_variant(self, variant: str) -> None:
         """
