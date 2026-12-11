@@ -115,7 +115,9 @@ jobs:
 
       - name: Run doc examples
         working-directory: ./docs
-        run: uv run --no-sync --group docs make html doctest SPHINXOPTS="-W"
+        run: |
+          uv sync --group docs
+          uv run --no-sync make html doctest SPHINXOPTS="-W"
 
       - name: Test standalone cpp build
         working-directory: ./dist
