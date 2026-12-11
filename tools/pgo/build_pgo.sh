@@ -21,13 +21,10 @@
 #   PYTHON            Python interpreter to use (default: python3)
 #   PGO_WORK_DIR      Where intermediate files are written (default: build/pgo)
 #   PGO_PROFILE       Reuse an existing profile and skip steps 1 and 2 (default: none)
-#   BDIST_WHEEL_ARGS  Extra arguments for "setup.py bdist_wheel" (e.g. --plat-name ...)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PYTHON="${PYTHON:-python3}"
 PGO_WORK_DIR="${PGO_WORK_DIR:-$REPO_DIR/build/pgo}"
-BDIST_WHEEL_ARGS="${BDIST_WHEEL_ARGS:-}"
 
 if [ -z "${JAVA_HOME:-}" ]; then
     echo "JAVA_HOME must point to an Oracle GraalVM installation" >&2
@@ -40,7 +37,7 @@ fi
 # bdist_wheel is told to skip them, because bdist_wheel re-runs build_ext with its default build dir otherwise.
 build_wheel() {
     # shellcheck disable=SC2086
-    "$PYTHON" setup.py build_py build_ext --build-temp "$1" bdist_wheel --skip-build -d "$2" $BDIST_WHEEL_ARGS
+    "$PYTHON" setup.py build_py build_ext --build-temp "$1" bdist_wheel --skip-build -d "$2"
 }
 
 mkdir -p "$PGO_WORK_DIR"

@@ -4,12 +4,6 @@ inputs:
   cache-prefix:
     required: true
     description: "Prefix added to the cache key"
-  python-already-available:
-    default: "true"
-    description: "Is Python already installed?"
-  python-command:
-    default: "python3"
-    description: "Python command to use"
   python-version:
     default: "3.10"
     description: "Python version to use"
@@ -23,19 +17,16 @@ runs:
         distribution: 'graalvm'
         github-token: ${{ github.token }}
 
-    - name: Setup Python
-      if: ${{ inputs.python-already-available == 'false' }}
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+    - name: Setup uv
+      uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
       with:
         python-version: ${{ inputs.python-version }}
-        cache: 'pip'
-        cache-dependency-path: 'requirements.txt'
+        enable-cache: true
 
     - name: Install Python dependencies
       shell: bash
       run: |
-        ${{ inputs.python-command }} -m pip install --upgrade pip
-        ${{ inputs.python-command }} -m pip install -r requirements.txt
+        uv sync --group docs --no-install-project
 
     - name: Cache Maven repository
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
