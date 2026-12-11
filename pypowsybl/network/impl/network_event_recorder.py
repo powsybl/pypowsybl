@@ -26,6 +26,8 @@ class CgmesChangeExportKind(Enum):
 
     #: A partial SSH file: a full model with the SSH data of the changed equipment only.
     PARTIAL = 'PARTIAL'
+    #: A difference model: the SSH data of the changed equipment before and after the changes.
+    DIFFERENCE = 'DIFFERENCE'
 
 
 class UnsupportedChangeBehavior(Enum):

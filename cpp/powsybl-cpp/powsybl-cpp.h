@@ -703,10 +703,12 @@ SeriesArray* getNetworkEvents(const JavaHandle& recorder);
 void resetNetworkEventRecorder(const JavaHandle& recorder);
 
 void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
-                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters);
+                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
+                        const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds);
 
 std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
-                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters);
+                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
+                                       const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds);
 
 void applySolvedValues(const JavaHandle& network);
 

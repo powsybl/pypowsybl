@@ -303,6 +303,8 @@ A network event recorder records the creations, the removals and the changes of 
 
 The export of the recorded changes uses :meth:`Network.save`, :meth:`Network.save_to_string` and
 :meth:`Network.save_to_binary_buffer` with a recorder.
+The kind of export selects a partial SSH file or a difference model.
+A difference model needs the argument ``supersedes``.
 
 .. autosummary::
    :toctree: api/
