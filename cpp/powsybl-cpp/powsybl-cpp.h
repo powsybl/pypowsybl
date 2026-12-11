@@ -702,6 +702,12 @@ SeriesArray* getNetworkEvents(const JavaHandle& recorder);
 
 void resetNetworkEventRecorder(const JavaHandle& recorder);
 
+void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
+                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters);
+
+std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
+                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters);
+
 void applySolvedValues(const JavaHandle& network);
 
 void applySolvedTapPositionAndSolvedSectionCount(const JavaHandle& network);

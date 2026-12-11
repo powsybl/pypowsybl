@@ -7,6 +7,7 @@
 #
 from __future__ import annotations
 
+from enum import Enum
 from typing import Optional, Type, Literal, TYPE_CHECKING
 
 from pandas import DataFrame
@@ -16,6 +17,28 @@ from .util import create_data_frame_from_series_array
 
 if TYPE_CHECKING:
     from .network import Network
+
+
+class CgmesChangeExportKind(Enum):
+    """
+    The kind of CGMES export of the changes of a :class:`NetworkEventRecorder`.
+    """
+
+    #: A partial SSH file: a full model with the SSH data of the changed equipment only.
+    PARTIAL = 'PARTIAL'
+
+
+class UnsupportedChangeBehavior(Enum):
+    """
+    What to do with a recorded change that the CGMES export cannot write.
+
+    This enum mirrors the Java enum ``SshExportedIdentifiables.UnsupportedChangeBehavior`` of powsybl-core.
+    """
+
+    #: Raise an error at the first unsupported change.
+    FAIL = 'FAIL'
+    #: Log a warning for each unsupported change, and leave it out of the export.
+    IGNORE = 'IGNORE'
 
 
 class NetworkEventRecorder:

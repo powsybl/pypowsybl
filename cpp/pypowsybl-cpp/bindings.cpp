@@ -25,6 +25,9 @@ void setLogLevelFromPythonLogger(pypowsybl::GraalVmGuard* guard, exception_handl
 
 pypowsybl::JavaHandle loadNetworkFromBinaryBuffersPython(std::vector<py::buffer> byteBuffers, const std::map<std::string, std::string>& parameters, const std::vector<std::string>& postProcessors, pypowsybl::JavaHandle* reportNode, bool allowVariantMultiThreadAccess);
 py::bytes saveNetworkToBinaryBufferPython(const pypowsybl::JavaHandle& network, const std::string& format, const std::map<std::string, std::string>& parameters, pypowsybl::JavaHandle* reportNode);
+
+py::bytes saveNetworkChangesToBinaryBufferPython(const pypowsybl::JavaHandle& network, const pypowsybl::JavaHandle& recorder, const std::string& kind,
+                                                 const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters);
 void updateNetworkFromBinaryBuffersPython(const pypowsybl::JavaHandle& network, std::vector<py::buffer> byteBuffers, const std::map<std::string, std::string>& parameters, const std::vector<std::string>& postProcessors, pypowsybl::JavaHandle* reportNode);
 
 
@@ -364,6 +367,15 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("get_network_events", &pypowsybl::getNetworkEvents, "Get the events of a network event recorder", py::arg("recorder"));
 
     m.def("reset_network_event_recorder", &pypowsybl::resetNetworkEventRecorder, "Remove all the events of a network event recorder", py::arg("recorder"));
+
+    m.def("save_network_changes", &pypowsybl::saveNetworkChanges, "Save the recorded changes of a network to CGMES files", py::call_guard<py::gil_scoped_release>(),
+          py::arg("network"), py::arg("recorder"), py::arg("file"), py::arg("kind"), py::arg("unsupported_change_behavior"), py::arg("parameters"));
+
+    m.def("save_network_changes_to_string", &pypowsybl::saveNetworkChangesToString, "Save the recorded changes of a network to a CGMES string", py::call_guard<py::gil_scoped_release>(),
+          py::arg("network"), py::arg("recorder"), py::arg("kind"), py::arg("unsupported_change_behavior"), py::arg("parameters"));
+
+    m.def("save_network_changes_to_binary_buffer", saveNetworkChangesToBinaryBufferPython, "Save the recorded changes of a network to a zip binary buffer", py::call_guard<py::gil_scoped_release>(),
+          py::arg("network"), py::arg("recorder"), py::arg("kind"), py::arg("unsupported_change_behavior"), py::arg("parameters"));
 
     m.def("apply_solved_values", &pypowsybl::applySolvedValues, "Copy solved values to input", py::arg("network"));
 
@@ -1617,6 +1629,27 @@ py::bytes saveNetworkToBinaryBufferPython(const pypowsybl::JavaHandle& network, 
     pypowsybl::ToCharPtrPtr parameterValuesPtr(parameterValues);
     array* byteArray = pypowsybl::PowsyblCaller::get()->callJava<array*>(::saveNetworkToBinaryBuffer, network, (char*) format.data(), parameterNamesPtr.get(), parameterNames.size(),
                      parameterValuesPtr.get(), parameterValues.size(), reportNode == nullptr ? nullptr : *reportNode);
+    py::gil_scoped_acquire acquire;
+    py::bytes bytes((char*) byteArray->ptr, byteArray->length);
+    pypowsybl::PowsyblCaller::get()->callJava<>(::freeBinaryBuffer, byteArray);
+    return bytes;
+}
+
+py::bytes saveNetworkChangesToBinaryBufferPython(const pypowsybl::JavaHandle& network, const pypowsybl::JavaHandle& recorder, const std::string& kind,
+                                                 const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters) {
+    std::vector<std::string> parameterNames;
+    std::vector<std::string> parameterValues;
+    parameterNames.reserve(parameters.size());
+    parameterValues.reserve(parameters.size());
+    for (std::pair<std::string, std::string> p : parameters) {
+        parameterNames.push_back(p.first);
+        parameterValues.push_back(p.second);
+    }
+    pypowsybl::ToCharPtrPtr parameterNamesPtr(parameterNames);
+    pypowsybl::ToCharPtrPtr parameterValuesPtr(parameterValues);
+    array* byteArray = pypowsybl::PowsyblCaller::get()->callJava<array*>(::saveNetworkChangesToBinaryBuffer, network, recorder, (char*) kind.data(),
+                     (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
+                     parameterValuesPtr.get(), parameterValues.size());
     py::gil_scoped_acquire acquire;
     py::bytes bytes((char*) byteArray->ptr, byteArray->length);
     pypowsybl::PowsyblCaller::get()->callJava<>(::freeBinaryBuffer, byteArray);

@@ -49,7 +49,7 @@ from .nad_profile import NadProfile
 from .sld_profile import SldProfile
 from .svg import Svg
 from .util import create_data_frame_from_series_array, ParamsDict
-from .network_event_recorder import NetworkEventRecorder
+from .network_event_recorder import NetworkEventRecorder, CgmesChangeExportKind, UnsupportedChangeBehavior
 
 
 class WorkingVariantScope:
@@ -291,18 +291,31 @@ class Network:  # pylint: disable=too-many-public-methods
         self.save(file, format, parameters, reporter)
 
     def save(self, file: PathOrStr, format: str = 'XIIDM', parameters: ParamsDict = None,
-             report_node: Optional[ReportNode] = None) -> None:
+             report_node: Optional[ReportNode] = None, *,
+             recorder: Optional[NetworkEventRecorder] = None,
+             kind: Optional[CgmesChangeExportKind] = None,
+             unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> None:
         """
         Save a network to a file using the specified format.
 
         Basic compression formats are also supported:
         for example if file name ends with '.gz', the resulting files will be gzipped.
 
+        With a recorder, the export writes the recorded changes instead of the network,
+        as one file ``<base name>_<profile>.xml`` for each profile.
+        See :ref:`the export of the changes <network-changes-export>`.
+
         Args:
             file:       path to the exported file
             format:     format to save the network, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
-            report_node:   the reporter to be used to create an execution report, default is None (no report)
+            report_node:   the reporter to be used to create an execution report, default is None (no report).
+                        Not supported with a recorder
+            recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
+                        With a recorder, only the format ``CGMES`` is supported
+            kind:       the kind of export of the recorded changes. Required with a recorder
+            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+                        defaults to ``UnsupportedChangeBehavior.FAIL``
 
         Examples:
             Various usage examples:
@@ -312,12 +325,20 @@ class Network:  # pylint: disable=too-many-public-methods
                 network.save('network.xiidm')
                 network.save('network.xiidm.gz')  # produces a gzipped file
                 network.save('/path/to/network.uct', format='UCTE')
+                network.save('out/partial', format='CGMES',
+                             recorder=recorder, kind=CgmesChangeExportKind.PARTIAL)  # writes out/partial_SSH.xml
         """
         file = path_to_str(file)
         if parameters is None:
             parameters = {}
-        _pp.save_network(self._handle, file, format, parameters,
-                         None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
+        if recorder is None:
+            self._check_no_changes_export(kind)
+            _pp.save_network(self._handle, file, format, parameters,
+                             None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
+        else:
+            _pp.save_network_changes(self._handle, recorder._handle, file,  # pylint: disable=protected-access
+                                     self._changes_export_kind(format, report_node, kind),
+                                     unsupported_change_behavior.value, parameters)
 
     def dump_to_string(self, format: str = 'XIIDM', parameters: ParamsDict = None, reporter: Optional[ReportNode] = None) -> str:
         """
@@ -327,41 +348,98 @@ class Network:  # pylint: disable=too-many-public-methods
         warnings.warn("dump_to_string is deprecated, use save_to_string instead", DeprecationWarning)
         return self.save_to_string(format, parameters, reporter)
 
-    def save_to_string(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None) -> str:
+    def save_to_string(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None, *,
+                       recorder: Optional[NetworkEventRecorder] = None,
+                       kind: Optional[CgmesChangeExportKind] = None,
+                       unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> str:
         """
         Save a network to a string using a specified format.
+
+        With a recorder, the export writes the recorded changes instead of the network.
+        The export must give one file only, thus one profile only.
+        See :ref:`the export of the changes <network-changes-export>`.
 
         Args:
             format:     format to export, only support mono file type, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
-            report_node:   the reporter to be used to create an execution report, default is None (no report)
+            report_node:   the reporter to be used to create an execution report, default is None (no report).
+                        Not supported with a recorder
+            recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
+                        With a recorder, only the format ``CGMES`` is supported
+            kind:       the kind of export of the recorded changes. Required with a recorder
+            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+                        defaults to ``UnsupportedChangeBehavior.FAIL``
 
         Returns:
-            A string representing this network
+            A string representing this network, or its recorded changes
         """
         if parameters is None:
             parameters = {}
-        return _pp.save_network_to_string(self._handle, format, parameters,
-                                          None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
+        if recorder is None:
+            self._check_no_changes_export(kind)
+            result = _pp.save_network_to_string(self._handle, format, parameters,
+                                                None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
+        else:
+            result = _pp.save_network_changes_to_string(self._handle, recorder._handle,  # pylint: disable=protected-access
+                                                        self._changes_export_kind(format, report_node, kind),
+                                                        unsupported_change_behavior.value, parameters)
+        return result
 
-    def save_to_binary_buffer(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None) -> io.BytesIO:
+    def save_to_binary_buffer(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None, *,
+                              recorder: Optional[NetworkEventRecorder] = None,
+                              kind: Optional[CgmesChangeExportKind] = None,
+                              unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> io.BytesIO:
         """
         Save a network to a binary buffer using a specified format.
         In the current implementation, whatever the specified format is (so a format creating a single file or a format
         creating multiple files), the created binary buffer is a zip file.
 
+        With a recorder, the export writes the recorded changes instead of the network.
+        See :ref:`the export of the changes <network-changes-export>`.
+
         Args:
             format:     format to export, only support mono file type, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
-            report_node:   the reporter to be used to create an execution report, default is None (no report)
+            report_node:   the reporter to be used to create an execution report, default is None (no report).
+                        Not supported with a recorder
+            recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
+                        With a recorder, only the format ``CGMES`` is supported
+            kind:       the kind of export of the recorded changes. Required with a recorder
+            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+                        defaults to ``UnsupportedChangeBehavior.FAIL``
 
         Returns:
-            A BytesIO data buffer representing this network
+            A BytesIO data buffer representing this network, or its recorded changes
         """
         if parameters is None:
             parameters = {}
-        return io.BytesIO(_pp.save_network_to_binary_buffer(self._handle, format, parameters,
-                                                            None if report_node is None else report_node._report_node))  # pylint: disable=protected-access
+        if recorder is None:
+            self._check_no_changes_export(kind)
+            result = _pp.save_network_to_binary_buffer(self._handle, format, parameters,
+                                                       None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
+        else:
+            result = _pp.save_network_changes_to_binary_buffer(self._handle, recorder._handle,  # pylint: disable=protected-access
+                                                               self._changes_export_kind(format, report_node, kind),
+                                                               unsupported_change_behavior.value, parameters)
+        return io.BytesIO(result)
+
+    @staticmethod
+    def _check_no_changes_export(kind: Optional[CgmesChangeExportKind]) -> None:
+        if kind is not None:
+            raise ValueError('The argument kind needs a recorder')
+
+    @staticmethod
+    def _changes_export_kind(format: str, report_node: Optional[ReportNode], kind: Optional[CgmesChangeExportKind]) -> str:
+        """
+        Check the arguments of an export of the recorded changes, and give the name of the kind.
+        """
+        if format != 'CGMES':
+            raise ValueError(f'The export of the recorded changes supports the format CGMES only, not {format}')
+        if report_node is not None:
+            raise ValueError('The export of the recorded changes does not support a report node')
+        if kind is None:
+            raise ValueError('The export of the recorded changes needs a kind, for example CgmesChangeExportKind.PARTIAL')
+        return kind.value
 
     def reduce(self, v_min: float = 0, v_max: float = sys.float_info.max, ids: Optional[List[str]] = None,
                vl_depths: Optional[List[tuple]] = None, with_dangling_lines: bool = False) -> None:

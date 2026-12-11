@@ -7,26 +7,42 @@
  */
 package com.powsybl.python.network;
 
+import com.google.common.collect.Iterables;
+import com.powsybl.cgmes.conversion.CgmesExport;
+import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.dataframe.DataframeMapper;
 import com.powsybl.dataframe.DataframeMapperBuilder;
+import com.powsybl.iidm.network.Exporters;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkEventRecorder;
 import com.powsybl.iidm.network.events.*;
+import com.powsybl.python.commons.CTypeUtil;
 import com.powsybl.python.commons.Directives;
 import com.powsybl.python.commons.PyPowsyblApiHeader.ArrayPointer;
 import com.powsybl.python.commons.PyPowsyblApiHeader.ExceptionHandlerPointer;
 import com.powsybl.python.commons.PyPowsyblApiHeader.SeriesPointer;
+import com.powsybl.python.commons.Util;
 import com.powsybl.python.commons.Util.PointerProvider;
 import org.graalvm.nativeimage.IsolateThread;
 import org.graalvm.nativeimage.ObjectHandle;
 import org.graalvm.nativeimage.ObjectHandles;
 import org.graalvm.nativeimage.c.CContext;
 import org.graalvm.nativeimage.c.function.CEntryPoint;
+import org.graalvm.nativeimage.c.type.CCharPointer;
+import org.graalvm.nativeimage.c.type.CCharPointerPointer;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.zip.ZipOutputStream;
 
 import static com.powsybl.python.commons.Util.doCatch;
 
@@ -98,6 +114,80 @@ public final class NetworkEventRecorderCFunctions {
             public void run() {
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
                 recorder.reset();
+            }
+        });
+    }
+
+    @CEntryPoint(name = "saveNetworkChanges")
+    public static void saveNetworkChanges(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                          CCharPointer file, CCharPointer kind, CCharPointer behavior,
+                                          CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
+                                          CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                          ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
+                        parameterValuesPtrPtr, parameterValuesCount);
+                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters,
+                        Exporters.createDataSource(Paths.get(CTypeUtil.toString(file))));
+            }
+        });
+    }
+
+    @CEntryPoint(name = "saveNetworkChangesToString")
+    public static CCharPointer saveNetworkChangesToString(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                                          CCharPointer kind, CCharPointer behavior,
+                                                          CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
+                                                          CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                                          ExceptionHandlerPointer exceptionHandlerPtr) {
+        return doCatch(exceptionHandlerPtr, new PointerProvider<CCharPointer>() {
+            @Override
+            public CCharPointer get() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
+                        parameterValuesPtrPtr, parameterValuesCount);
+                MemDataSource dataSource = new MemDataSource();
+                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, dataSource);
+                try {
+                    var names = dataSource.listNames(".*?");
+                    if (names.size() != 1) {
+                        throw new PowsyblException("The export to a string supports one file only. Give one profile in '"
+                                + CgmesExport.PROFILES + "'.");
+                    }
+                    return CTypeUtil.toCharPtr(new String(dataSource.getData(Iterables.getOnlyElement(names)), StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        });
+    }
+
+    @CEntryPoint(name = "saveNetworkChangesToBinaryBuffer")
+    public static ArrayPointer<CCharPointer> saveNetworkChangesToBinaryBuffer(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                                                              CCharPointer kind, CCharPointer behavior,
+                                                                              CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
+                                                                              CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                                                              ExceptionHandlerPointer exceptionHandlerPtr) {
+        return doCatch(exceptionHandlerPtr, new PointerProvider<ArrayPointer<CCharPointer>>() {
+            @Override
+            public ArrayPointer<CCharPointer> get() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
+                        parameterValuesPtrPtr, parameterValuesCount);
+                // A zip, as saveNetworkToBinaryBuffer gives
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                try (ZipOutputStream zos = new ZipOutputStream(bos)) {
+                    NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters,
+                            new ZipMemDataSource("file", zos));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return Util.createByteArray(bos.toByteArray());
             }
         });
     }

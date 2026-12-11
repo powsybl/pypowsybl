@@ -529,7 +529,7 @@ public final class NetworkCFunctions {
         });
     }
 
-    private static Properties createParameters(CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
+    static Properties createParameters(CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                                CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount) {
         List<String> parameterNames = toStringList(parameterNamesPtrPtr, parameterNamesCount);
         List<String> parameterValues = toStringList(parameterValuesPtrPtr, parameterValuesCount);
