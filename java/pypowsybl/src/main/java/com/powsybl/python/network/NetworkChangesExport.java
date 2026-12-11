@@ -1,0 +1,138 @@
+/**
+ * Copyright (c) 2026, Elia Group (http://www.eliagroup.eu)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * SPDX-License-Identifier: MPL-2.0
+ */
+package com.powsybl.python.network;
+
+import com.powsybl.cgmes.conversion.CgmesExport;
+import com.powsybl.cgmes.conversion.export.CgmesExportContext;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables;
+import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
+import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
+import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.datasource.DataSource;
+import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
+import com.powsybl.commons.parameters.Parameter;
+import com.powsybl.commons.parameters.ParameterType;
+import com.powsybl.commons.xml.XmlUtil;
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.NetworkEventRecorder;
+
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.util.*;
+
+/**
+ * Export of the changes recorded by a {@link NetworkEventRecorder} to CGMES files.
+ * It calls only the public API of the CGMES export of powsybl-core.
+ *
+ * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
+ */
+final class NetworkChangesExport {
+
+    /** The kinds of export of the recorded changes. */
+    enum Kind {
+        /** A partial SSH file: the SSH data of the changed identifiables. */
+        PARTIAL
+    }
+
+    static final List<String> SUPPORTED_PROFILES = List.of("SSH");
+
+    static final List<String> ACCEPTED_PARAMETERS = List.of(
+            CgmesExport.MODEL_VERSION,
+            CgmesExport.MODEL_DESCRIPTION,
+            CgmesExport.MODELING_AUTHORITY_SET,
+            CgmesExport.PROFILES,
+            CgmesExport.BASE_NAME);
+
+    private static final Parameter PROFILES_PARAMETER = new Parameter(
+            CgmesExport.PROFILES,
+            ParameterType.STRING_LIST,
+            "Profiles to export",
+            SUPPORTED_PROFILES,
+            new ArrayList<>(SUPPORTED_PROFILES));
+
+    private NetworkChangesExport() {
+    }
+
+    /**
+     * Write one file for each profile into the data source, as {@code <base name>_<profile>.xml}.
+     * The files are written into memory first, thus a failed export writes no file.
+     *
+     * @param kind the name of a {@link Kind}
+     * @param behavior the name of an {@link UnsupportedChangeBehavior}
+     * @param parameters the export parameters, only the {@link #ACCEPTED_PARAMETERS}
+     */
+    static void write(Network network, NetworkEventRecorder recorder, String kind, String behavior,
+                      Properties parameters, DataSource dataSource) {
+        Objects.requireNonNull(network);
+        Objects.requireNonNull(recorder);
+        Kind exportKind = Kind.valueOf(Objects.requireNonNull(kind));
+        UnsupportedChangeBehavior changeBehavior = UnsupportedChangeBehavior.valueOf(Objects.requireNonNull(behavior));
+        CgmesExportContext context = createContext(network, parameters);
+        if (exportKind == Kind.PARTIAL) {
+            context.setSshExportedIdentifiables(SshExportedIdentifiables.fromEvents(network, recorder.getEvents(), changeBehavior));
+        }
+        String baseName = getBaseName(context, dataSource, network);
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (String profile : context.getProfiles()) {
+            files.put(baseName + "_" + profile + ".xml", writeProfile(network, profile, context));
+        }
+        for (Map.Entry<String, byte[]> file : files.entrySet()) {
+            try (OutputStream os = dataSource.newOutputStream(file.getKey(), false)) {
+                os.write(file.getValue());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    private static CgmesExportContext createContext(Network network, Properties parameters) {
+        for (String name : parameters.stringPropertyNames()) {
+            if (!ACCEPTED_PARAMETERS.contains(name)) {
+                throw new PowsyblException("Export parameter '" + name + "' is not supported with a recorder. Accepted parameters: "
+                        + ACCEPTED_PARAMETERS);
+            }
+        }
+        return new CgmesExportContext(network)
+                .setModelVersion(parameters.getProperty(CgmesExport.MODEL_VERSION))
+                .setModelDescription(parameters.getProperty(CgmesExport.MODEL_DESCRIPTION))
+                .setModelingAuthoritySet(parameters.getProperty(CgmesExport.MODELING_AUTHORITY_SET))
+                .setProfiles(Parameter.readStringList("CGMES", parameters, PROFILES_PARAMETER))
+                .setBaseName(parameters.getProperty(CgmesExport.BASE_NAME));
+    }
+
+    private static String getBaseName(CgmesExportContext context, DataSource dataSource, Network network) {
+        String baseName;
+        if (context.getBaseName() != null) {
+            baseName = context.getBaseName();
+        } else if (dataSource.getBaseName() != null && !dataSource.getBaseName().isEmpty()) {
+            baseName = dataSource.getBaseName();
+        } else {
+            baseName = network.getNameOrId();
+        }
+        return baseName;
+    }
+
+    private static byte[] writeProfile(Network network, String profile, CgmesExportContext context) {
+        if (!"SSH".equals(profile)) {
+            throw new PowsyblException("Profile '" + profile + "' is not supported with a recorder. Supported profiles: " + SUPPORTED_PROFILES);
+        }
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        try {
+            XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
+            SteadyStateHypothesisExport.write(network, writer, context);
+            writer.close();
+        } catch (XMLStreamException e) {
+            throw new UncheckedXmlStreamException(e);
+        }
+        return os.toByteArray();
+    }
+}
