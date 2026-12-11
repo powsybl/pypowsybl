@@ -294,7 +294,8 @@ class Network:  # pylint: disable=too-many-public-methods
              report_node: Optional[ReportNode] = None, *,
              recorder: Optional[NetworkEventRecorder] = None,
              kind: Optional[CgmesChangeExportKind] = None,
-             unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> None:
+             unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
+             supersedes: Optional[Dict[str, List[str]]] = None) -> None:
         """
         Save a network to a file using the specified format.
 
@@ -316,6 +317,8 @@ class Network:  # pylint: disable=too-many-public-methods
             kind:       the kind of export of the recorded changes. Required with a recorder
             unsupported_change_behavior: what to do with a recorded change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
+            supersedes: for a difference, the ids of the superseded models of each profile,
+                        for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
 
         Examples:
             Various usage examples:
@@ -327,18 +330,22 @@ class Network:  # pylint: disable=too-many-public-methods
                 network.save('/path/to/network.uct', format='UCTE')
                 network.save('out/partial', format='CGMES',
                              recorder=recorder, kind=CgmesChangeExportKind.PARTIAL)  # writes out/partial_SSH.xml
+                network.save('out/difference', format='CGMES',
+                             recorder=recorder, kind=CgmesChangeExportKind.DIFFERENCE,
+                             supersedes={'SSH': [ssh_id]})  # writes out/difference_SSH.xml
         """
         file = path_to_str(file)
         if parameters is None:
             parameters = {}
         if recorder is None:
-            self._check_no_changes_export(kind)
+            self._check_no_changes_export(kind, supersedes)
             _pp.save_network(self._handle, file, format, parameters,
                              None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
             _pp.save_network_changes(self._handle, recorder._handle, file,  # pylint: disable=protected-access
-                                     self._changes_export_kind(format, report_node, kind),
-                                     unsupported_change_behavior.value, parameters)
+                                     self._changes_export_kind(format, report_node, kind, supersedes),
+                                     unsupported_change_behavior.value, parameters,
+                                     *self._supersedes_lists(supersedes))
 
     def dump_to_string(self, format: str = 'XIIDM', parameters: ParamsDict = None, reporter: Optional[ReportNode] = None) -> str:
         """
@@ -351,7 +358,8 @@ class Network:  # pylint: disable=too-many-public-methods
     def save_to_string(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None, *,
                        recorder: Optional[NetworkEventRecorder] = None,
                        kind: Optional[CgmesChangeExportKind] = None,
-                       unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> str:
+                       unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
+                       supersedes: Optional[Dict[str, List[str]]] = None) -> str:
         """
         Save a network to a string using a specified format.
 
@@ -369,6 +377,8 @@ class Network:  # pylint: disable=too-many-public-methods
             kind:       the kind of export of the recorded changes. Required with a recorder
             unsupported_change_behavior: what to do with a recorded change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
+            supersedes: for a difference, the ids of the superseded models of each profile,
+                        for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
 
         Returns:
             A string representing this network, or its recorded changes
@@ -376,19 +386,21 @@ class Network:  # pylint: disable=too-many-public-methods
         if parameters is None:
             parameters = {}
         if recorder is None:
-            self._check_no_changes_export(kind)
+            self._check_no_changes_export(kind, supersedes)
             result = _pp.save_network_to_string(self._handle, format, parameters,
                                                 None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
             result = _pp.save_network_changes_to_string(self._handle, recorder._handle,  # pylint: disable=protected-access
-                                                        self._changes_export_kind(format, report_node, kind),
-                                                        unsupported_change_behavior.value, parameters)
+                                                        self._changes_export_kind(format, report_node, kind, supersedes),
+                                                        unsupported_change_behavior.value, parameters,
+                                                        *self._supersedes_lists(supersedes))
         return result
 
     def save_to_binary_buffer(self, format: str = 'XIIDM', parameters: ParamsDict = None, report_node: Optional[ReportNode] = None, *,
                               recorder: Optional[NetworkEventRecorder] = None,
                               kind: Optional[CgmesChangeExportKind] = None,
-                              unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL) -> io.BytesIO:
+                              unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
+                              supersedes: Optional[Dict[str, List[str]]] = None) -> io.BytesIO:
         """
         Save a network to a binary buffer using a specified format.
         In the current implementation, whatever the specified format is (so a format creating a single file or a format
@@ -407,6 +419,8 @@ class Network:  # pylint: disable=too-many-public-methods
             kind:       the kind of export of the recorded changes. Required with a recorder
             unsupported_change_behavior: what to do with a recorded change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
+            supersedes: for a difference, the ids of the superseded models of each profile,
+                        for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
 
         Returns:
             A BytesIO data buffer representing this network, or its recorded changes
@@ -414,22 +428,26 @@ class Network:  # pylint: disable=too-many-public-methods
         if parameters is None:
             parameters = {}
         if recorder is None:
-            self._check_no_changes_export(kind)
+            self._check_no_changes_export(kind, supersedes)
             result = _pp.save_network_to_binary_buffer(self._handle, format, parameters,
                                                        None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
             result = _pp.save_network_changes_to_binary_buffer(self._handle, recorder._handle,  # pylint: disable=protected-access
-                                                               self._changes_export_kind(format, report_node, kind),
-                                                               unsupported_change_behavior.value, parameters)
+                                                               self._changes_export_kind(format, report_node, kind, supersedes),
+                                                               unsupported_change_behavior.value, parameters,
+                                                               *self._supersedes_lists(supersedes))
         return io.BytesIO(result)
 
     @staticmethod
-    def _check_no_changes_export(kind: Optional[CgmesChangeExportKind]) -> None:
+    def _check_no_changes_export(kind: Optional[CgmesChangeExportKind], supersedes: Optional[Dict[str, List[str]]]) -> None:
         if kind is not None:
             raise ValueError('The argument kind needs a recorder')
+        if supersedes is not None:
+            raise ValueError('The argument supersedes needs a recorder')
 
     @staticmethod
-    def _changes_export_kind(format: str, report_node: Optional[ReportNode], kind: Optional[CgmesChangeExportKind]) -> str:
+    def _changes_export_kind(format: str, report_node: Optional[ReportNode], kind: Optional[CgmesChangeExportKind],
+                             supersedes: Optional[Dict[str, List[str]]]) -> str:
         """
         Check the arguments of an export of the recorded changes, and give the name of the kind.
         """
@@ -439,7 +457,17 @@ class Network:  # pylint: disable=too-many-public-methods
             raise ValueError('The export of the recorded changes does not support a report node')
         if kind is None:
             raise ValueError('The export of the recorded changes needs a kind, for example CgmesChangeExportKind.PARTIAL')
+        if supersedes is not None and kind != CgmesChangeExportKind.DIFFERENCE:
+            raise ValueError(f'The argument supersedes needs the kind CgmesChangeExportKind.DIFFERENCE, not {kind}')
         return kind.value
+
+    @staticmethod
+    def _supersedes_lists(supersedes: Optional[Dict[str, List[str]]]) -> tuple[List[str], List[str]]:
+        """
+        The superseded model ids as two lists of the same size: a profile and an id at each index.
+        """
+        items = [] if supersedes is None else [(profile, model_id) for profile, ids in supersedes.items() for model_id in ids]
+        return [profile for profile, _ in items], [model_id for _, model_id in items]
 
     def reduce(self, v_min: float = 0, v_max: float = sys.float_info.max, ids: Optional[List[str]] = None,
                vl_depths: Optional[List[tuple]] = None, with_dangling_lines: bool = False) -> None:
