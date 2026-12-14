@@ -122,7 +122,7 @@ public class GeneratorDataframeAdder extends AbstractSimpleAdder {
                         .setTerminal(adder::setRegulatingTerminal, network, elementId));
 
                 applyIfPresent(energySource, row, EnergySource.class, adder::setEnergySource);
-                applyBooleanIfPresent(condenser, row, adder::setCondenser);
+                applyBooleanIfPresent(condenser, row, adder::setCondenserCapability);
                 return Optional.of(adder);
             }
             return Optional.empty();
