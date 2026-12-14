@@ -47,7 +47,7 @@ public abstract class AbstractSimpleDynamicModelAdder implements DynamicMappingA
         if (dataframes.size() != 1) {
             throw new IllegalArgumentException("Expected only one input dataframe");
         }
-        UpdatingDataframe dataframe = dataframes.get(0);
+        UpdatingDataframe dataframe = dataframes.getFirst();
         DynamicModelSeries series = createDynamicModelSeries(dataframe);
         for (int row = 0; row < dataframe.getRowCount(); row++) {
             modelMapping.addModel(series.getModelSupplier(row));

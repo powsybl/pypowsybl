@@ -130,9 +130,19 @@ class DynamicModelsAdderTest {
     void testIncompleteDataFrame() {
         Network network = EurostagTutorialExample1Factory.create();
         DefaultUpdatingDataframe missingStaticDF = new DefaultUpdatingDataframe(1);
-        missingStaticDF.addSeries(PARAMETER_SET_ID, false, new TestStringSeries("eq_par"));
+        missingStaticDF.addSeries(MODEL_NAME, false, new TestStringSeries("model"));
         DynamicMappingHandler.addElements("Load", dynamicModelsSupplier, List.of(missingStaticDF));
         assertThat(dynamicModelsSupplier.get(network)).isEmpty();
+    }
+
+    @Test
+    void testMissingModelNameDataFrame() {
+        DefaultUpdatingDataframe missingStaticDF = new DefaultUpdatingDataframe(1);
+        missingStaticDF.addSeries(PARAMETER_SET_ID, false, new TestStringSeries("eq_par"));
+        List<UpdatingDataframe> dataframes = List.of(missingStaticDF);
+        assertThatThrownBy(() -> DynamicMappingHandler.addElements("Load", dynamicModelsSupplier, dataframes))
+                .isInstanceOf(PowsyblException.class)
+                .hasMessage("Required column model_name is missing.");
     }
 
     @Test

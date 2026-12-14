@@ -9,6 +9,7 @@ import pypowsybl.dynamic as dyn
 import pytest
 import pandas as pd
 import pypowsybl.network as pn
+from pypowsybl import PyPowsyblError
 
 @pytest.fixture(autouse=True)
 def set_up():
@@ -83,6 +84,24 @@ def test_add_mapping():
     model_mapping.add_base_load(static_id='LOAD', parameter_set_id='lab', model_name=model_name)
     # Dynamic model from category name
     model_mapping.add_dynamic_model(category_name='Load', static_id='LOAD', parameter_set_id='lab', model_name='LoadPQ')
+
+def test_mapping_without_model_name():
+    network = pp.network.create_ieee9()
+    model_mapping = dyn.ModelMapping()
+    with pytest.raises(PyPowsyblError) as exc:
+        model_mapping.add_dynamic_model(category_name='Load', static_id='LOAD')
+    assert exc.match('Required column model_name is missing.')
+
+    generator_mapping_df = pd.DataFrame(
+        index=pd.Series(name='static_id', data=network.get_generators().index),
+        columns=['parameter_set_id', 'model_name'],
+        data=[['gen', 'GeneratorSynchronousThreeWindings'],
+              ['gen', ''],
+              ['gen', 'GeneratorSynchronousThreeWindings']]
+    )
+    with pytest.raises(PyPowsyblError) as exc:
+        model_mapping.add_synchronous_generator(generator_mapping_df)
+    assert exc.match('Model name row in 1 is missing.')
 
 
 def test_dynamic_dataframe():
@@ -190,8 +209,8 @@ def test_add_output_variables():
 
 def test_default_parameters():
     parameters = dyn.Parameters()
-    assert 0.0 == parameters.start_time
-    assert 10.0 == parameters.stop_time
+    assert parameters.start_time == 0.0
+    assert parameters.stop_time == 10.0
     assert not parameters.provider_parameters
 
 
@@ -201,10 +220,10 @@ def test_parameters():
         'precision': '1e-5'
     }
     parameters = dyn.Parameters(start_time=20, stop_time=100, provider_parameters=dynawo_param)
-    assert 20.0 == parameters.start_time
-    assert 100.0 == parameters.stop_time
-    assert 'IDA'== parameters.provider_parameters['solver.type']
-    assert '1e-5' == parameters.provider_parameters['precision']
+    assert parameters.start_time == 20.0
+    assert parameters.stop_time == 100.0
+    assert parameters.provider_parameters['solver.type'] == 'IDA'
+    assert parameters.provider_parameters['precision'] == '1e-5'
 
 
 def test_synchronous_generator_properties():
