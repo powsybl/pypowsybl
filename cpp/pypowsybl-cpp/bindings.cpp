@@ -507,6 +507,9 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("update_network", &pypowsybl::updateNetwork, "Update a network from a file", py::call_guard<py::gil_scoped_release>(),
           py::arg("network"), py::arg("file"), py::arg("parameters"), py::arg("post_processors"), py::arg("report_node"));
 
+    m.def("update_network_from_string", &pypowsybl::updateNetworkFromString, "Update a network from a string", py::call_guard<py::gil_scoped_release>(),
+          py::arg("network"), py::arg("file_name"), py::arg("file_content"), py::arg("parameters"), py::arg("post_processors"), py::arg("report_node"));
+
     m.def("update_network_from_binary_buffers", updateNetworkFromBinaryBuffersPython, "Update a network from a list of binary buffers",
         py::arg("network"), py::arg("buffers"), py::arg("parameters"), py::arg("post_processors"), py::arg("report_node"));
 

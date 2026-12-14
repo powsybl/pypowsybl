@@ -341,6 +341,31 @@ public final class NetworkCFunctions {
         });
     }
 
+    @CEntryPoint(name = "updateNetworkFromString")
+    public static void updateNetworkFromString(IsolateThread thread, ObjectHandle networkHandle, CCharPointer fileName, CCharPointer fileContent,
+                                               CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
+                                               CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                               CCharPointerPointer postProcessorsPtrPtr, int postProcessorsCount,
+                                               ObjectHandle reportNodeHandle, ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                Network network = ObjectHandles.getGlobal().get(networkHandle);
+                String fileNameStr = CTypeUtil.toString(fileName);
+                String fileContentStr = CTypeUtil.toString(fileContent);
+                Properties parameters = createParameters(parameterNamesPtrPtr, parameterNamesCount, parameterValuesPtrPtr, parameterValuesCount);
+                ReportNode reportNode = ObjectHandles.getGlobal().get(reportNodeHandle);
+                if (reportNode == null) {
+                    reportNode = ReportNode.NO_OP;
+                }
+                ReadOnlyMemDataSource dataSource = new ReadOnlyMemDataSource(DataSourceUtil.getBaseName(fileNameStr));
+                dataSource.putData(fileNameStr, fileContentStr.getBytes(StandardCharsets.UTF_8));
+                var importConfig = createImportConfig(postProcessorsPtrPtr, postProcessorsCount);
+                network.update(dataSource, LocalComputationManager.getDefault(), importConfig, parameters, IMPORTERS_LOADER_SUPPLIER, reportNode);
+            }
+        });
+    }
+
     @CEntryPoint(name = "updateNetworkFromBinaryBuffers")
     public static void updateNetworkFromBinaryBuffers(IsolateThread thread, ObjectHandle networkHandle, CCharPointerPointer data,
                                                       CIntPointer dataSizes, int bufferCount,
