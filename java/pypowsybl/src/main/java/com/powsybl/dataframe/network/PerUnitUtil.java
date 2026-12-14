@@ -391,7 +391,7 @@ public final class PerUnitUtil {
     public static double perUnitWithMode(NetworkDataframeContext context, double value, RegulationMode regulationMode,
                                            Terminal terminal) {
         return switch (regulationMode) {
-            case VOLTAGE, VOLTAGE_PER_REACTIVE_POWER, -> perUnitV(context, value, terminal);
+            case VOLTAGE, VOLTAGE_PER_REACTIVE_POWER -> perUnitV(context, value, terminal);
             case REACTIVE_POWER -> perUnitPQ(context, value);
             case REACTIVE_POWER_PER_ACTIVE_POWER -> value;
         };
