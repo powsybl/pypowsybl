@@ -28,7 +28,7 @@ import pypowsybl as pp
 import pypowsybl.report as rp
 import util
 from pypowsybl import PyPowsyblError
-from pypowsybl.network import ValidationLevel, SldParameters, NadLayoutType, NadParameters, LayoutParameters, \
+from pypowsybl.network import ValidationLevel, SldParameters, ThreeWindingsTransformerFeederInfoMode, NadLayoutType, NadParameters, LayoutParameters, \
     EdgeInfoType, NadProfile, SldProfile, EdgeInfoParameters
 
 TEST_DIR = pathlib.Path(__file__).parent
@@ -1262,11 +1262,13 @@ def test_sld_parameters():
     assert "" == parameters.active_power_unit
     assert "" == parameters.reactive_power_unit
     assert "" == parameters.current_unit
+    assert ThreeWindingsTransformerFeederInfoMode.ONLY_OUTSIDE_VOLTAGE_LEVEL == parameters.three_windings_transformer_feeder_info_mode
 
     parameters = SldParameters(use_name=True, center_name=True, diagonal_label=True,
                                nodes_infos=True, tooltip_enabled=True, topological_coloring=False,
                                component_library='FlatDesign', display_current_feeder_info=True,
-                               active_power_unit='a', reactive_power_unit='b', current_unit='c')
+                               active_power_unit='a', reactive_power_unit='b', current_unit='c',
+                               three_windings_transformer_feeder_info_mode=ThreeWindingsTransformerFeederInfoMode.FULL_3WT)
     assert parameters.use_name
     assert parameters.center_name
     assert parameters.diagonal_label
@@ -1278,6 +1280,7 @@ def test_sld_parameters():
     assert 'a' == parameters.active_power_unit
     assert 'b' == parameters.reactive_power_unit
     assert 'c' ==  parameters.current_unit
+    assert ThreeWindingsTransformerFeederInfoMode.FULL_3WT == parameters.three_windings_transformer_feeder_info_mode
 
 
 def test_layout_parameters():
@@ -1309,9 +1312,14 @@ def test_sld_svg():
     assert len(sld1.metadata) > 0
     sld2 = n.get_single_line_diagram('S1VL1', SldParameters(use_name=True, center_name=True, diagonal_label=True,
                                                             nodes_infos=True, topological_coloring=True,
-                                                            tooltip_enabled=True))
+                                                            tooltip_enabled=True,
+                                                            three_windings_transformer_feeder_info_mode=ThreeWindingsTransformerFeederInfoMode.FULL_3WT))
     assert re.search('.*<svg.*', sld2.svg)
     assert len(sld2.metadata) > 0
+
+    sld3 = n.get_single_line_diagram('S1VL1', SldParameters(three_windings_transformer_feeder_info_mode=ThreeWindingsTransformerFeederInfoMode.ONLY_INSIDE_VOLTAGE_LEVEL))
+    assert re.search('.*<svg.*', sld3.svg)
+    assert len(sld3.metadata) > 0
 
     sld_multi_substation = n.get_matrix_multi_substation_single_line_diagram([['S1', 'S2'], ['S3', 'S4']])
     assert re.search('.*<svg.*', sld_multi_substation.svg)
