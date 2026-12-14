@@ -1,0 +1,37 @@
+{
+  "models": [
+    {
+      "model": "LoadAlphaBetaRestorative",
+      "group": "LAB",
+      "properties": [
+        {
+          "name": "staticId",
+          "value": "B3-L",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "model": "GeneratorSynchronousThreeWindingsProportionalRegulations",
+      "group": "GSTWPR_6",
+      "properties": [
+        {
+          "name": "staticId",
+          "value": "B6-G",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "model": "GeneratorSynchronousThreeWindingsProportionalRegulations",
+      "group": "GSTWPR_8",
+      "properties": [
+        {
+          "name": "staticId",
+          "value": "B8-G",
+          "type": "STRING"
+        }
+      ]
+    }
+  ]
+}
