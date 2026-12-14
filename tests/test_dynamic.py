@@ -84,6 +84,7 @@ def test_add_mapping():
     model_mapping.add_base_load(static_id='LOAD', parameter_set_id='lab', model_name=model_name)
     # Dynamic model from category name
     model_mapping.add_dynamic_model(category_name='Load', static_id='LOAD', parameter_set_id='lab', model_name='LoadPQ')
+    model_mapping.add_dynamic_model(category_name='IecGenerator', static_id='GEN', parameter_set_id='iec_gen', model_name='IECWT4ACurrentSource2020')
 
 def test_mapping_without_model_name():
     network = pp.network.create_ieee9()
