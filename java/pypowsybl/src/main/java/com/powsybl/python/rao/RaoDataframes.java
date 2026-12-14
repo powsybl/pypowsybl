@@ -23,6 +23,7 @@ import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.raoresult.api.TimeCoupledRaoResult;
+import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import org.apache.commons.lang3.tuple.Triple;
 import org.apache.commons.math3.util.Pair;
 
@@ -53,7 +54,7 @@ public final class RaoDataframes {
     private static final DataframeMapper<Crac, RaoResult> PST_RANGE_ACTION_RESULT_MAPPER = createPstRangeActionResultMapper();
     private static final DataframeMapper<Crac, RaoResult> RANGE_ACTION_RESULT_MAPPER = createRangeActionResultMapper();
     private static final DataframeMapper<Crac, RaoResult> COST_RESULT_MAPPER = createCostResultMapper();
-    private static final DataframeMapper<Crac, TimeCoupledRaoResult> GLOBAL_COST_RESULT_MAPPER = createGlobalCostResultMapper();
+    private static final DataframeMapper<Crac, RaoResult> GLOBAL_COST_RESULT_MAPPER = createGlobalCostResultMapper();
 
     public static DataframeMapper<Crac, RaoResult> flowCnecMapper() {
         return FLOW_CNEC_RESULT_MAPPER;
@@ -87,7 +88,7 @@ public final class RaoDataframes {
         return COST_RESULT_MAPPER;
     }
 
-    public static DataframeMapper<Crac, TimeCoupledRaoResult> globalCostResultMapper() {
+    public static DataframeMapper<Crac, RaoResult> globalCostResultMapper() {
         return GLOBAL_COST_RESULT_MAPPER;
     }
 
@@ -269,10 +270,11 @@ public final class RaoDataframes {
         return results;
     }
 
-    private static List<CostResult> getGlobalCostResults(Crac crac, TimeCoupledRaoResult raoResult) {
+    private static List<CostResult> getGlobalCostResults(Crac crac, RaoResult raoResult) {
         List<CostResult> results = new ArrayList<>();
+        TimeCoupledCostResult timeCoupledCostResult = raoResult.getExtension(TimeCoupledCostResult.class);
         results.add(new CostResult(null,
-                raoResult.getGlobalFunctionalCost(null),
+                timeCoupledCostResult.getGlobalFunctionalCost(null),
                 raoResult.getGlobalVirtualCost(null),
                 raoResult.getGlobalCost(null)));
         for (var instant : crac.getSortedInstants()) {
@@ -418,8 +420,8 @@ public final class RaoDataframes {
             .build();
     }
 
-    private static DataframeMapper<Crac, TimeCoupledRaoResult> createGlobalCostResultMapper() {
-        return new DataframeMapperBuilder<Crac, CostResult, TimeCoupledRaoResult>()
+    private static DataframeMapper<Crac, RaoResult> createGlobalCostResultMapper() {
+        return new DataframeMapperBuilder<Crac, CostResult, RaoResult>()
                 .itemsProvider(RaoDataframes::getGlobalCostResults)
                 .stringsIndex(OPTIMIZED_INSTANT, c -> c.instant() != null ? c.instant().getId() : INITIAL_INSTANT)
                 .doubles("global_functional_cost", CostResult::functionalCost)
