@@ -64,6 +64,7 @@ def test_load_cgmes_two_zip():
     assert 3 == len(n.get_substations())
 
 
+# copier le test pour dyna
 def test_update_network_cgmes():
     network = pp.network.load(DATA_DIR.joinpath('load_EQ.xml'))
     assert math.isnan(network.get_loads()["p0"]["EnergyConsumer"])

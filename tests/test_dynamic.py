@@ -7,9 +7,13 @@
 import pypowsybl as pp
 import pypowsybl.dynamic as dyn
 import pytest
+import pathlib
 import pandas as pd
 import pypowsybl.network as pn
 from pypowsybl import PyPowsyblError
+
+TEST_DIR = pathlib.Path(__file__).parent
+DATA_DIR = TEST_DIR.parent / 'data/dynamic'
 
 @pytest.fixture(autouse=True)
 def set_up():
@@ -37,6 +41,13 @@ def test_supported_models_information():
     assert all_info_df.loc['Line']['category'] == 'Line'
     assert all_info_df.loc['LoadPQ']['description'] == 'PQ load.'
     assert all_info_df.loc['LoadPQ']['category'] == 'Load'
+
+def test_add_dynamic_models_file():
+    dynamic_models_file = DATA_DIR.joinpath('dynamicModels.json')
+
+    model_mapping = dyn.ModelMapping()
+    model_mapping.add_dynamic_models_from_file(dynamic_models_file)
+    model_mapping.add_dynamic_models_from_file(str(dynamic_models_file))
 
 def test_add_mapping():
     model_mapping = dyn.ModelMapping()

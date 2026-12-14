@@ -211,6 +211,8 @@ void dynamicSimulationBindings(py::module_& m) {
         py::arg("dynamic_model"), py::arg("network"), py::arg("dynamic_mapping"), py::arg("event_mapping"), py::arg("timeseries_mapping"), py::arg("parameters"), py::arg("report_node"));
 
     //model mapping
+    m.def("add_dynamic_models_from_file", &pypowsybl::addDynamicModelsFromFile,
+          py::arg("dynamic_mapping_handle"), py::arg("dynamic_models_file"));
     m.def("add_all_dynamic_mappings", ::addDynamicMappingsBind, py::arg("dynamic_mapping_handle"), py::arg("category_name"), py::arg("dataframes"));
     m.def("get_dynamic_mappings_meta_data", &pypowsybl::getDynamicMappingsMetaData, py::arg("category_name"));
     m.def("get_categories", &pypowsybl::getCategories);

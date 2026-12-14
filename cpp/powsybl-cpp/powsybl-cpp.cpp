@@ -1834,6 +1834,10 @@ JavaHandle createDynamicModelMapping() {
     return PowsyblCaller::get()->callJava<JavaHandle>(::createDynamicModelMapping);
 }
 
+void addDynamicModelsFromFile(JavaHandle dynamicMappingHandle, const std::string& dynamicModelsFile) {
+    PowsyblCaller::get()->callJava<>(::addDynamicModelsFromFile, dynamicMappingHandle, (char*) dynamicModelsFile.c_str());
+}
+
 JavaHandle createTimeseriesMapping() {
     return PowsyblCaller::get()->callJava<JavaHandle>(::createTimeseriesMapping);
 }

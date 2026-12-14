@@ -10,12 +10,15 @@ package com.powsybl.python.dynamic;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.dynamicsimulation.DynamicModel;
 import com.powsybl.dynamicsimulation.DynamicModelsSupplier;
+import com.powsybl.dynawo.suppliers.dynamicmodels.DynawoModelsSupplier;
 import com.powsybl.iidm.network.Network;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 
 /**
  * @author Nicolas Pierre {@literal <nicolas.pierre@artelys.com>}
@@ -24,6 +27,11 @@ import java.util.function.BiFunction;
 public class PythonDynamicModelsSupplier implements DynamicModelsSupplier {
 
     private final List<BiFunction<Network, ReportNode, DynamicModel>> dynamicModelList = new ArrayList<>();
+    private Path dynamicModelsFile;
+
+    public void addDynamicModelsFromFile(Path dynamicModelsFile) {
+        this.dynamicModelsFile = dynamicModelsFile;
+    }
 
     @Override
     public String getName() {
@@ -33,7 +41,14 @@ public class PythonDynamicModelsSupplier implements DynamicModelsSupplier {
     @Override
     public List<DynamicModel> get(Network network, ReportNode reportNode) {
         ReportNode supplierReportNode = SupplierReport.createDynawoModelsSupplierReportNode(reportNode);
-        return dynamicModelList.stream().map(f -> f.apply(network, supplierReportNode)).filter(Objects::nonNull).toList();
+        List<DynamicModel> models = dynamicModelList.stream()
+                .map(f -> f.apply(network, supplierReportNode))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (dynamicModelsFile != null) {
+            models.addAll(DynawoModelsSupplier.load(dynamicModelsFile).get(network, supplierReportNode));
+        }
+        return models;
     }
 
     public void addModel(BiFunction<Network, ReportNode, DynamicModel> modelFunction) {
