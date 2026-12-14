@@ -46,7 +46,7 @@ def test_add_mapping():
     model_mapping.add_load_one_transformer_tap_changer(static_id='LOAD', parameter_set_id='lt_tc', model_name='LoadOneTransformerTapChanger')
     model_mapping.add_load_two_transformers(static_id='LOAD', parameter_set_id='ltt', model_name='LoadTwoTransformers')
     model_mapping.add_load_two_transformers_tap_changers(static_id='LOAD', parameter_set_id='ltt_tc', model_name='LoadTwoTransformersTapChangers')
-    model_mapping.add_base_generator(static_id='GEN', parameter_set_id='gen', model_name='GeneratorFictitious')
+    model_mapping.add_base_generator(static_id='GEN', parameter_set_id='gen', model_name='GeneratorAlphaBeta')
     model_mapping.add_synchronized_generator(static_id='GEN', parameter_set_id='sgen', model_name='GeneratorPVFixed')
     model_mapping.add_synchronous_generator(static_id='GEN', parameter_set_id='ssgen', model_name='GeneratorSynchronousThreeWindings')
     model_mapping.add_wecc(static_id='GEN', parameter_set_id='wecc', model_name='WT4BWeccCurrentSource')

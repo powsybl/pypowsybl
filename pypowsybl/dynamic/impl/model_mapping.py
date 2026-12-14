@@ -237,7 +237,7 @@ class ModelMapping:
 
                 model_mapping.add_base_generator(static_id='GEN',
                                                  parameter_set_id='gen',
-                                                 model_name='GeneratorFictitious')
+                                                 model_name='GeneratorAlphaBeta')
         """
         self._add_all_dynamic_mappings('SimplifiedGenerator', [df], **kwargs)
 
