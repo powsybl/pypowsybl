@@ -14,23 +14,38 @@ import com.powsybl.dataframe.DataframeMapper;
 import com.powsybl.glsk.api.GlskDocument;
 import com.powsybl.glsk.api.io.GlskDocumentImporters;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.loadflow.LoadFlowParameters;
-import com.powsybl.loadflow.LoadFlowProvider;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.RaUsageLimits;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.api.parameters.JsonCracCreationParameters;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.data.raoresult.api.TimeCoupledRaoResult;
+import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
+import com.powsybl.openrao.data.raoresult.api.extension.Metadata;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.data.timecoupledconstraints.io.JsonTimeCoupledConstraints;
 import com.powsybl.openrao.raoapi.json.JsonRaoParameters;
-import com.powsybl.openrao.raoapi.parameters.*;
-import com.powsybl.openrao.raoapi.parameters.extensions.*;
+import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
+import com.powsybl.openrao.raoapi.parameters.MnecParameters;
+import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
+import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.RelativeMarginsParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoLoopFlowParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoMnecParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRelativeMarginsParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SecondPreventiveRaoParameters;
 import com.powsybl.python.commons.CTypeUtil;
 import com.powsybl.python.commons.Directives;
 import com.powsybl.python.commons.PyPowsyblApiHeader;
-import com.powsybl.python.commons.PyPowsyblApiHeader.*;
+import com.powsybl.python.commons.PyPowsyblApiHeader.ArrayPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.ExceptionHandlerPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.RaoComputationStatus;
+import com.powsybl.python.commons.PyPowsyblApiHeader.RaoParametersPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.SeriesPointer;
+import com.powsybl.python.commons.PyPowsyblApiHeader.VoidPointerPointer;
 import com.powsybl.python.commons.Util;
 import com.powsybl.python.loadflow.LoadFlowCUtils;
 import com.powsybl.python.network.Dataframes;
@@ -51,13 +66,53 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.function.Supplier;
 
-import static com.powsybl.python.commons.CTypeUtil.*;
-import static com.powsybl.python.commons.Util.*;
-import static com.powsybl.python.loadflow.LoadFlowCUtils.createLoadFlowParameters;
-import static com.powsybl.python.rao.RaoDataframes.*;
+import static com.powsybl.python.commons.CTypeUtil.arrayPointerToStringListList;
+import static com.powsybl.python.commons.CTypeUtil.freeNestedArrayPointer;
+import static com.powsybl.python.commons.CTypeUtil.stringListListToArrayPointer;
+import static com.powsybl.python.commons.CTypeUtil.toObjectHandleList;
+import static com.powsybl.python.commons.CTypeUtil.toStringList;
+import static com.powsybl.python.commons.Util.PointerProvider;
+import static com.powsybl.python.commons.Util.binaryBufferToBytes;
+import static com.powsybl.python.commons.Util.doCatch;
+import static com.powsybl.python.commons.Util.freeProviderParameters;
+import static com.powsybl.python.rao.RaoDataframes.cracAngleCnecs;
+import static com.powsybl.python.rao.RaoDataframes.cracBoundaryLineActions;
+import static com.powsybl.python.rao.RaoDataframes.cracContingencies;
+import static com.powsybl.python.rao.RaoDataframes.cracContingencyElements;
+import static com.powsybl.python.rao.RaoDataframes.cracCounterTradeConnectedAreas;
+import static com.powsybl.python.rao.RaoDataframes.cracCounterTradeRangeActions;
+import static com.powsybl.python.rao.RaoDataframes.cracFlowCnecs;
+import static com.powsybl.python.rao.RaoDataframes.cracGeneratorActions;
+import static com.powsybl.python.rao.RaoDataframes.cracHvdcRangeActions;
+import static com.powsybl.python.rao.RaoDataframes.cracInjectionRaElements;
+import static com.powsybl.python.rao.RaoDataframes.cracInjectionRangeActions;
+import static com.powsybl.python.rao.RaoDataframes.cracInstantsMapper;
+import static com.powsybl.python.rao.RaoDataframes.cracLoadActions;
+import static com.powsybl.python.rao.RaoDataframes.cracNetworkActions;
+import static com.powsybl.python.rao.RaoDataframes.cracOnConstraintUsageRules;
+import static com.powsybl.python.rao.RaoDataframes.cracOnContingencyStateUsageRules;
+import static com.powsybl.python.rao.RaoDataframes.cracOnFlowConstraintInCountryUsageRules;
+import static com.powsybl.python.rao.RaoDataframes.cracOnInstantUsageRules;
+import static com.powsybl.python.rao.RaoDataframes.cracPerTsoUsageLimits;
+import static com.powsybl.python.rao.RaoDataframes.cracPstRangeActions;
+import static com.powsybl.python.rao.RaoDataframes.cracPstTapPositionActions;
+import static com.powsybl.python.rao.RaoDataframes.cracRanges;
+import static com.powsybl.python.rao.RaoDataframes.cracRemedialActionsUsageLimits;
+import static com.powsybl.python.rao.RaoDataframes.cracShuntCompensatorPositionActions;
+import static com.powsybl.python.rao.RaoDataframes.cracSwitchActions;
+import static com.powsybl.python.rao.RaoDataframes.cracSwitchPairs;
+import static com.powsybl.python.rao.RaoDataframes.cracTerminalConnectionActions;
+import static com.powsybl.python.rao.RaoDataframes.cracThresholds;
+import static com.powsybl.python.rao.RaoDataframes.cracVoltageCnecs;
+import static com.powsybl.python.rao.RaoDataframes.createCostResultMapper;
+import static com.powsybl.python.rao.RaoDataframes.createVirtualCostResultMapper;
 import static com.powsybl.python.sensitivity.SensitivityAnalysisCFunctions.convertToSensitivityAnalysisParametersPointer;
 import static com.powsybl.python.sensitivity.SensitivityAnalysisCFunctions.getProvider;
 import static com.powsybl.python.sensitivity.SensitivityAnalysisCUtils.createSensitivityAnalysisParameters;
@@ -228,15 +283,14 @@ public final class RaoCFunctions {
                 RaoContext raoContext = ObjectHandles.getGlobal().get(raoContextHandle);
                 RaoParameters raoParameters = convertToRaoParameters(parametersPointer);
                 raoContext.setCrac(ObjectHandles.getGlobal().get(cracHandle));
-                String raoProvider = CTypeUtil.toString(raoProviderPtr);
-                return ObjectHandles.getGlobal().create(raoContext.run(network, raoParameters, raoProvider));
+                return ObjectHandles.getGlobal().create(raoContext.run(network, raoParameters));
             }
         });
     }
 
     @CEntryPoint(name = "runVoltageMonitoring")
     public static ObjectHandle runVoltageMonitoring(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle resultHandle, ObjectHandle cracHandle, ObjectHandle contextHandle,
-                                     PyPowsyblApiHeader.LoadFlowParametersPointer loadFlowParametersPtr,
+                                     PyPowsyblApiHeader.RaoParametersPointer raoParametersPtr,
                                      CCharPointer provider, ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
             @Override
@@ -245,10 +299,9 @@ public final class RaoCFunctions {
                 RaoResult result = ObjectHandles.getGlobal().get(resultHandle);
                 RaoContext raoContext = ObjectHandles.getGlobal().get(contextHandle);
                 raoContext.setCrac(ObjectHandles.getGlobal().get(cracHandle));
+                RaoParameters raoParameters = convertToRaoParameters(raoParametersPtr);
                 String providerStr = CTypeUtil.toString(provider);
-                LoadFlowProvider loadFlowProvider = LoadFlowCUtils.getLoadFlowProvider(providerStr);
-                LoadFlowParameters lfParameters = createLoadFlowParameters(loadFlowParametersPtr, loadFlowProvider);
-                return ObjectHandles.getGlobal().create(raoContext.runVoltageMonitoring(network, result, providerStr, lfParameters));
+                return ObjectHandles.getGlobal().create(raoContext.runVoltageMonitoring(network, result, providerStr, raoParameters));
 
             }
         });
@@ -256,7 +309,7 @@ public final class RaoCFunctions {
 
     @CEntryPoint(name = "runAngleMonitoring")
     public static ObjectHandle runAngleMonitoring(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle resultHandle, ObjectHandle cracHandle, ObjectHandle contextHandle,
-                                     PyPowsyblApiHeader.LoadFlowParametersPointer loadFlowParametersPtr,
+                                                  PyPowsyblApiHeader.RaoParametersPointer raoParametersPtr,
                                      CCharPointer provider, ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
             @Override
@@ -266,9 +319,8 @@ public final class RaoCFunctions {
                 RaoContext raoContext = ObjectHandles.getGlobal().get(contextHandle);
                 raoContext.setCrac(ObjectHandles.getGlobal().get(cracHandle));
                 String providerStr = CTypeUtil.toString(provider);
-                LoadFlowProvider loadFlowProvider = LoadFlowCUtils.getLoadFlowProvider(providerStr);
-                LoadFlowParameters lfParameters = createLoadFlowParameters(loadFlowParametersPtr, loadFlowProvider);
-                return ObjectHandles.getGlobal().create(raoContext.runAngleMonitoring(network, result, providerStr, lfParameters));
+                RaoParameters raoParameters = convertToRaoParameters(raoParametersPtr);
+                return ObjectHandles.getGlobal().create(raoContext.runAngleMonitoring(network, result, providerStr, raoParameters));
             }
         });
     }
@@ -331,7 +383,11 @@ public final class RaoCFunctions {
             @Override
             public RaoComputationStatus get() {
                 RaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
-                switch (result.getComputationStatus()) {
+                Metadata metadata = result.getExtension(Metadata.class);
+                if (metadata == null) {
+                    throw new PowsyblException("RAO Result has no Metadata extension, computation status could not be retrieved.");
+                }
+                switch (metadata.getComputationStatus()) {
                     case DEFAULT -> {
                         return RaoComputationStatus.DEFAULT;
                     }
@@ -341,7 +397,7 @@ public final class RaoCFunctions {
                     case PARTIAL_FAILURE -> {
                         return RaoComputationStatus.PARTIAL_FAILURE;
                     }
-                    default -> throw new PowsyblException("Unexpected computation status : " + result.getComputationStatus());
+                    default -> throw new PowsyblException("Unexpected computation status : " + metadata.getComputationStatus());
                 }
             }
         });
@@ -467,7 +523,7 @@ public final class RaoCFunctions {
             @Override
             public ArrayPointer<SeriesPointer> get() throws IOException {
                 Crac crac = ObjectHandles.getGlobal().get(cracHandle);
-                TimeCoupledRaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
+                RaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
                 return Dataframes.createCDataframe(RaoDataframes.globalCostResultMapper(), crac, new DataframeFilter(), result);
 
             }
@@ -481,8 +537,8 @@ public final class RaoCFunctions {
             public ArrayPointer<SeriesPointer> get() throws IOException {
                 String timestampStr = CTypeUtil.toString(timestampPtr);
                 Crac crac = ObjectHandles.getGlobal().get(cracHandle);
-                TimeCoupledRaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
-                DataframeMapper<Crac, TimeCoupledRaoResult> virtualCostResultMapper = createCostResultMapper(OffsetDateTime.parse(timestampStr));
+                RaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
+                DataframeMapper<Crac, RaoResult> virtualCostResultMapper = createCostResultMapper(OffsetDateTime.parse(timestampStr));
                 return Dataframes.createCDataframe(virtualCostResultMapper, crac, new DataframeFilter(), result);
             }
         });
@@ -494,7 +550,11 @@ public final class RaoCFunctions {
             @Override
             public ArrayPointer<CCharPointerPointer> get() throws IOException {
                 RaoResult result = ObjectHandles.getGlobal().get(raoResultHandle);
-                return Util.createCharPtrArray(result.getVirtualCostNames().stream().toList());
+                CostResult costResult = result.getExtension(CostResult.class);
+                if (costResult == null) {
+                    throw new PowsyblException("RAO Result has no CostResult extension, virtual cost names could not be retrieved.");
+                }
+                return Util.createCharPtrArray(costResult.getVirtualCostNames().stream().toList());
             }
         });
     }

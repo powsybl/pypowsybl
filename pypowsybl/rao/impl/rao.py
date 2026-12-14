@@ -4,10 +4,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import logging
 from typing import Optional
 
 from pypowsybl import _pypowsybl
-from pypowsybl.loadflow import Parameters as LfParameters
 from pypowsybl.network import Network
 from .crac import Crac
 from .glsk import Glsk
@@ -27,6 +27,9 @@ class Rao:
         """
         Run a rao from a set of input buffers
         """
+        if rao_provider is None or rao_provider != "OpenRAO":
+            logging.warning("Since v1.18.0, rao_provider is deprecated in OpenRAO is now the only provider.")
+
         if parameters is None:
             parameters = RaoParameters()
 
@@ -36,20 +39,22 @@ class Rao:
         rao_result = _pypowsybl.run_rao(network=network._handle, crac=crac._handle, rao_context=self._handle, parameters=parameters._to_c_parameters(), rao_provider=rao_provider)
         return RaoResult(rao_result, crac._handle)
 
-    def run_voltage_monitoring(self,  crac: Crac, network: Network, rao_result: RaoResult, load_flow_parameters: Optional[LfParameters] = None, provider_str: str = '', monitoring_glsk: Optional[Glsk] = None) -> RaoResult:
-        p = load_flow_parameters._to_c_parameters() if load_flow_parameters is not None else _pypowsybl.LoadFlowParameters()
+    def run_voltage_monitoring(self,  crac: Crac, network: Network, rao_result: RaoResult, parameters: Optional[RaoParameters] = None, provider_str: str = '', monitoring_glsk: Optional[Glsk] = None) -> RaoResult:
+        if parameters is None:
+            parameters = RaoParameters()
 
         if monitoring_glsk is not None:
             _pypowsybl.set_monitoring_glsk(self._handle, monitoring_glsk._handle)
 
-        result_handle = _pypowsybl.run_voltage_monitoring(network._handle, rao_result._handle_result, crac._handle, self._handle, p, provider_str)
+        result_handle = _pypowsybl.run_voltage_monitoring(network._handle, rao_result._handle_result, crac._handle, self._handle, parameters, provider_str)
         return RaoResult(result_handle, crac._handle)
 
-    def run_angle_monitoring(self, crac: Crac, network: Network,  rao_result: RaoResult, load_flow_parameters: Optional[LfParameters] = None, provider_str: str = '', monitoring_glsk: Optional[Glsk] = None) -> RaoResult:
-        p = load_flow_parameters._to_c_parameters() if load_flow_parameters is not None else _pypowsybl.LoadFlowParameters()
+    def run_angle_monitoring(self, crac: Crac, network: Network,  rao_result: RaoResult, parameters: Optional[RaoParameters] = None, provider_str: str = '', monitoring_glsk: Optional[Glsk] = None) -> RaoResult:
+        if parameters is None:
+            parameters = RaoParameters()
 
         if monitoring_glsk is not None:
             _pypowsybl.set_monitoring_glsk(self._handle, monitoring_glsk._handle)
 
-        result_handle = _pypowsybl.run_angle_monitoring(network._handle, rao_result._handle_result, crac._handle, self._handle, p, provider_str)
+        result_handle = _pypowsybl.run_angle_monitoring(network._handle, rao_result._handle_result, crac._handle, self._handle, parameters, provider_str)
         return RaoResult(result_handle, crac._handle)

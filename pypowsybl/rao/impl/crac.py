@@ -11,6 +11,7 @@ from typing import (
     Union,
     Any
 )
+from warnings import deprecated
 
 from pandas import DataFrame
 
@@ -204,6 +205,14 @@ class Crac:
             - **optimized**: whether the FlowCNEC is optimized or not by the RAO
             - **monitored**: whether the FlowCNEC is monitored or not by the RAO
             - **reliability_margin**: the reliability margin of the FlowCNEC in MW
+            - **lower_bound_1_a**: the FlowCNEC lower bound, in amperes, on side 1
+            - **upper_bound_1_a**: the FlowCNEC upper bound, in amperes, on side 1
+            - **lower_bound_2_a**: the FlowCNEC lower bound, in amperes, on side 2
+            - **upper_bound_2_a**: the FlowCNEC upper bound, in amperes, on side 2
+            - **lower_bound_1_mw**: the FlowCNEC lower bound, in megawatts, on side 1
+            - **upper_bound_1_mw**: the FlowCNEC upper bound, in megawatts, on side 1
+            - **lower_bound_2_mw**: the FlowCNEC lower bound, in megawatts, on side 2
+            - **upper_bound_2_mw**: the FlowCNEC upper bound, in megawatts, on side 2
 
             This DataFrame is indexed by the id of the FlowCNECs.
         """
@@ -230,6 +239,8 @@ class Crac:
             - **optimized**: whether the AngleCNEC is optimized or not by the RAO
             - **monitored**: whether the AngleCNEC is monitored or not by the RAO
             - **reliability_margin**: the reliability margin of the AngleCNEC in degrees
+            - **lower_bound**: the AngleCNEC lower bound, in degrees
+            - **upper_bound**: the AngleCNEC upper bound, in degrees
 
             This DataFrame is indexed by the id of the AngleCNECs.
         """
@@ -255,12 +266,15 @@ class Crac:
             - **optimized**: whether the VoltageCNEC is optimized or not by the RAO
             - **monitored**: whether the VoltageCNEC is monitored or not by the RAO
             - **reliability_margin**: the reliability margin of the VoltageCNEC in kV
+            - **lower_bound**: the VoltageCNEC lower bound, in kilovolts
+            - **upper_bound**: the VoltageCNEC upper bound, in kilovolts
 
             This DataFrame is indexed by the id of the VoltageCNECs.
         """
         series = _pypowsybl.get_voltage_cnecs(self._handle)
         return create_data_frame_from_series_array(series)
 
+    @deprecated
     def get_thresholds(self) -> DataFrame:
         """
         Get the thresholds of the CNECs defined in the CRAC in a DataFrame.
@@ -277,6 +291,9 @@ class Crac:
             - **side**: the network element side on which the threshold holds (only for flow thresholds)
 
             This DataFrame is indexed by the id of the CNECs.
+
+        Deprecation warning:
+            Since `v1.18.0`, rely on lower_bound* and upper_bound* for get_*_cnecs()
         """
         series = _pypowsybl.get_thresholds(self._handle)
         return create_data_frame_from_series_array(series)
