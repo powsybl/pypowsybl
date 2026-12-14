@@ -32,14 +32,14 @@ class DynamicSimulationDataframeMappersTest {
     @Test
     void testFsvDataframesMapper() {
         Map<String, Double> fsv = new LinkedHashMap<>();
-        fsv.put("GEN_Upu_value", 45.8);
+        fsv.put("GEN_Upu", 45.8);
         fsv.put("LOAD_load_PPu", 22.1);
         List<Series> series = createSeries(fsvDataFrameMapper(), fsv);
         assertThat(series)
                 .extracting(Series::getName)
                 .containsExactly("variables", "values");
         assertThat(series).satisfiesExactly(
-                col1 -> assertThat(col1.getStrings()).containsExactly("GEN_Upu_value", "LOAD_load_PPu"),
+                col1 -> assertThat(col1.getStrings()).containsExactly("GEN_Upu", "LOAD_load_PPu"),
                 col2 -> assertThat(col2.getDoubles()).containsExactly(45.8, 22.1));
     }
 

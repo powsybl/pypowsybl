@@ -40,7 +40,7 @@ def test_simulation():
 
     variables_mapping = dyn.OutputVariableMapping()
     variables_mapping.add_curves(model_id='B6-G', variables=['generator_PGen', 'generator_QGen', 'generator_UStatorPu'])
-    variables_mapping.add_final_state_values(model_id='B3', variables='Upu_value')
+    variables_mapping.add_final_state_values(model_id='B3', variables='Upu')
     testPath = Path(__file__).parent
     dynawo_param = {
         'parametersFile': str(testPath.joinpath('models.par')),
@@ -64,7 +64,7 @@ def test_simulation():
     assert 'B6-G_generator_PGen' in curves_df
     assert 'B6-G_generator_QGen' in curves_df
     assert 'B6-G_generator_UStatorPu' in curves_df
-    assert False == res.final_state_values().loc['NETWORK_B3_Upu_value'].empty
+    assert False == res.final_state_values().loc['NETWORK_B3_Upu'].empty
     assert False == res.timeline().empty
 
 def test_minimal_simulation():

@@ -202,9 +202,9 @@ def test_add_output_variables():
     with pytest.warns(DeprecationWarning):
         variables.add_dynamic_model_final_state_values('test_dyn_load_id_2', ['load_PPu', 'load_QPu'])
     with pytest.warns(DeprecationWarning):
-        variables.add_standard_model_final_state_values('test_bus_id_2', 'Upu_value')
+        variables.add_standard_model_final_state_values('test_bus_id_2', 'Upu')
     with pytest.warns(DeprecationWarning):
-        variables.add_standard_model_final_state_values('test_bus_id_2', ['Upu_value', 'U_value'])
+        variables.add_standard_model_final_state_values('test_bus_id_2', ['Upu', 'U'])
 
 
 def test_default_parameters():
