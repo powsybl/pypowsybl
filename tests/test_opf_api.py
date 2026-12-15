@@ -4,6 +4,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import dataclasses
 import platform
 
 import pyoptinterface as poi
@@ -18,6 +19,7 @@ from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 from pypowsybl.opf.impl.problem import Penalized, Variable, catalog
 from pypowsybl.opf.impl.run import run
+from pypowsybl.opf.impl import settings as settings_module
 from pypowsybl.opf.impl.settings import Settings, WriteBack
 from pypowsybl.opf.impl.target import Quantity, Target
 
@@ -25,6 +27,17 @@ if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
 not_implemented = pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="run() is not implemented yet")
+
+INFEASIBLE_VOLTAGE_BOUNDS = (1.5, 1.5)
+
+
+@pytest.fixture(autouse=True)
+def reset_global_settings():
+    """Restore the global settings after each test, so that a test changing them does not leak into others."""
+    yield
+    default = Settings()
+    for settings_field in dataclasses.fields(Settings):
+        setattr(settings_module.settings, settings_field.name, getattr(default, settings_field.name))
 
 GEN_P = Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)
 GEN_V = Target(ElementType.GENERATOR, Quantity.VOLTAGE)
@@ -62,11 +75,8 @@ def test_ready_made_problem_is_a_new_instance(factory):
     assert other.model == reference.model
 
 
-@not_implemented
 def test_example_1_loadflow():
-    """Example 1: running the loadflow problem on the IEEE 14 network converges (expected failure until
-    run() is implemented).
-    """
+    """Example 1: running the loadflow problem on the IEEE 14 network converges."""
     result = run(pp.network.create_ieee14(), catalog.loadflow())
     assert result.converged
 
@@ -102,3 +112,64 @@ def test_example_5_user_cost_function_run():
     problem.controls[GEN_P] = Variable()
     result = run(pp.network.create_ieee14(), problem)
     assert result.converged
+
+
+def test_infeasible_problem_does_not_converge_and_reports_the_solver_status():
+    problem = catalog.loadflow()
+    problem.limits.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
+
+    result = run(pp.network.create_ieee14(), problem)
+
+    assert not result.converged
+    assert result.status == 'LOCALLY_INFEASIBLE'
+
+
+def test_voltage_bounds_fall_back_on_the_settings_passed_to_run():
+    result = run(pp.network.create_ieee14(), catalog.loadflow(),
+                 settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+
+    assert not result.converged
+
+
+def test_voltage_bounds_of_the_problem_prevail_over_the_settings():
+    problem = catalog.loadflow()
+    problem.limits.default_voltage_bounds = (0.8, 1.1)
+
+    result = run(pp.network.create_ieee14(), problem,
+                 settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+
+    assert result.converged
+
+
+def test_global_settings_are_used_when_none_are_passed():
+    settings_module.settings.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
+
+    result = run(pp.network.create_ieee14(), catalog.loadflow())
+
+    assert not result.converged
+
+
+def test_run_does_not_change_the_problem_passed():
+    problem = catalog.loadflow()
+
+    run(pp.network.create_ieee14(), problem)
+
+    assert problem.limits.default_voltage_bounds is None
+
+
+def test_changing_the_problem_after_the_run_does_not_change_the_result():
+    problem = catalog.loadflow()
+    result = run(pp.network.create_ieee14(), problem)
+
+    problem.limits.reactive_bounds_reduction = 0.5
+
+    assert result.problem.limits.reactive_bounds_reduction == 0.1
+
+
+def test_problem_matching_no_ready_made_problem_is_not_supported_yet():
+    """Provisional: until the translator exists, run() only solves the ready-made problems."""
+    problem = catalog.loadflow()
+    problem.controls[GEN_V] = Variable()
+
+    with pytest.raises(NotImplementedError):
+        run(pp.network.create_ieee14(), problem)
