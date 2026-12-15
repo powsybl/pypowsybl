@@ -9,6 +9,7 @@ from typing import Optional
 
 from pypowsybl.network import Network
 from pypowsybl.opf.impl.parameters import OptimalPowerFlowParameters
+from pypowsybl.opf.impl.settings import WriteBack
 from pypowsybl.opf.impl.solve import is_converged, solve
 
 
@@ -34,7 +35,7 @@ class OptimalPowerFlow:
         self._network = network
 
     def run(self, parameters: OptimalPowerFlowParameters) -> bool:
-        return is_converged(solve(self._network, parameters).status)
+        return is_converged(solve(self._network, parameters, WriteBack.ON_SUCCESS).status)
 
 
 def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = None) -> bool:

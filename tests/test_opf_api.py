@@ -7,6 +7,7 @@
 import dataclasses
 import platform
 
+import pandas as pd
 import pyoptinterface as poi
 import pytest
 from pyoptinterface import ExprBuilder
@@ -78,16 +79,6 @@ def test_ready_made_problem_is_a_new_instance(factory):
 def test_example_1_loadflow():
     """Example 1: running the loadflow problem on the IEEE 14 network converges."""
     result = run(pp.network.create_ieee14(), catalog.loadflow())
-    assert result.converged
-
-
-@not_implemented
-def test_example_3_acdc_without_write_back():
-    """Example 3: running the AC/DC problem with write-back disabled converges (expected failure until
-    run() is implemented).
-    """
-    result = run(pp.network.create_ac_dc_bipolar_network(), catalog.acdc(),
-                 settings=Settings(write_back=WriteBack.NEVER))
     assert result.converged
 
 
@@ -173,3 +164,26 @@ def test_problem_matching_no_ready_made_problem_is_not_supported_yet():
 
     with pytest.raises(NotImplementedError):
         run(pp.network.create_ieee14(), problem)
+
+
+# Network tables written back by the OPF.
+WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers', 'vsc_converter_stations',
+                       'voltage_source_converters', 'dc_nodes', 'dc_lines']
+
+
+@pytest.mark.parametrize('create_network, problem', [
+    (pp.network.create_ieee14, catalog.loadflow),
+    (pp.network.create_ac_dc_bipolar_network, catalog.acdc),
+])
+def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
+    """With write-back disabled, the run converges and the tables written by the OPF stay unchanged. The AC/DC
+    case covers example 3.
+    """
+    network = create_network()
+    before = {table: getattr(network, f'get_{table}')() for table in WRITTEN_BACK_TABLES}
+
+    result = run(network, problem(), settings=Settings(write_back=WriteBack.NEVER))
+
+    assert result.converged
+    for table, df in before.items():
+        pd.testing.assert_frame_equal(getattr(network, f'get_{table}')(), df)
