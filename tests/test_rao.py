@@ -14,6 +14,8 @@ from logging import handlers
 import pytest
 import math
 
+from numpy import nan
+
 import pypowsybl as pp
 import pypowsybl.sensitivity
 from pypowsybl._pypowsybl import (
@@ -254,11 +256,8 @@ def test_rao_from_buffers(rao_provider: str):
     assert RaoComputationStatus.DEFAULT == result.status()
     json_result = result.to_json()
 
-    assert json_result["computationStatus"] == "default"
-    expected_keys = ['type', 'version', 'info', 'computationStatus', 'executionDetails', 'costResults',
-                     'computationStatusMap', 'flowCnecResults', 'networkActionResults', 'rangeActionResults']
-    if rao_provider == "FastRao":
-        expected_keys.append("extensions")
+    assert json_result["extensions"]["metadata"]["computationStatus"] == "default"
+    expected_keys = ['type', 'version', 'info', 'secure', 'remedialActionActivations', "extensions"]
     assert list(json_result.keys()) == expected_keys
 
 @pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
@@ -269,13 +268,12 @@ def test_rao_angle_monitoring_redispatching(rao_provider: str):
 
     network = pp.network.load(DATA_DIR.joinpath("rao/monitoring.xiidm"))
     parameters = RaoParameters.from_file_source(DATA_DIR.joinpath("rao/monitoring_parameters.json"))
-    load_flow_parameters = parameters.search_tree_parameters.loadflow_and_sensitivity_parameters.sensitivity_parameters.load_flow_parameters
     crac = Crac.from_file_source(network, DATA_DIR.joinpath("rao/angle_monitoring_crac_redispatching.json"))
     monitoring_glsk = RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/GlskB45test.xml"))
 
     rao_runner = pp.rao.create_rao()
     result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
-    result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, load_flow_parameters, "OpenLoadFlow",
+    result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, parameters, "OpenLoadFlow",
                                                                    monitoring_glsk=monitoring_glsk)
 
     check_rao_monitoring_result(result_with_angle_monitoring)
@@ -293,7 +291,7 @@ def test_rao_angle_monitoring_with_results_from_file(rao_provider: str):
     rao_runner = pp.rao.create_rao()
     result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac=crac, network=network,
                                                                    rao_result=RaoResult.from_file_source(crac, DATA_DIR.joinpath("rao/rao_result_for_monitoring.json")),
-                                                                   load_flow_parameters=parameters.search_tree_parameters.loadflow_and_sensitivity_parameters.sensitivity_parameters.load_flow_parameters,
+                                                                   parameters=parameters,
                                                                    provider_str="OpenLoadFlow",
                                                                    monitoring_glsk=RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/GlskB45test.xml")))
 
@@ -303,7 +301,8 @@ def check_rao_monitoring_result(result: RaoResult):
     angle_cnec_results = result.get_angle_cnec_results()
 
     expected = pd.DataFrame(columns=['cnec_id', 'optimized_instant', 'contingency', 'angle', 'margin'],
-                            data=[["acCur1", "curative", "coL1", -3.783208, 2.216792]])
+                            data=[["acCur1", "initial", "coL1", nan, nan],
+                                ["acCur1", "curative", "coL1", -3.783208, 2.216792]])
 
     assert RaoComputationStatus.DEFAULT == result.status()
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), angle_cnec_results.reset_index(drop=True),
@@ -317,18 +316,18 @@ def test_rao_angle_monitoring_topological_action(rao_provider: str):
 
     network = pp.network.load(DATA_DIR.joinpath("rao/monitoring.xiidm"))
     parameters = RaoParameters.from_file_source(DATA_DIR.joinpath("rao/monitoring_parameters.json"))
-    load_flow_parameters = parameters.search_tree_parameters.loadflow_and_sensitivity_parameters.sensitivity_parameters.load_flow_parameters
     crac = Crac.from_file_source(network, DATA_DIR.joinpath("rao/angle_monitoring_crac_topological_action.json"))
 
     rao_runner = pp.rao.create_rao()
     monitoring_glsk = RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/GlskB45test.xml"))
 
     result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
-    result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, load_flow_parameters, "OpenLoadFlow", monitoring_glsk=monitoring_glsk)
+    result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, parameters, "OpenLoadFlow", monitoring_glsk=monitoring_glsk)
     angle_cnec_results = result_with_angle_monitoring.get_angle_cnec_results()
 
     expected = pd.DataFrame(columns=['cnec_id', 'optimized_instant', 'contingency', 'angle', 'margin'],
-                            data=[["acCur1", "curative", "coL1", -7.713852, -4.713852]])
+                            data=[["acCur1", "initial", "coL1", nan, nan],
+                                  ["acCur1", "curative", "coL1", -7.713852, -4.713852]])
 
     assert RaoComputationStatus.DEFAULT == result_with_angle_monitoring.status()
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), angle_cnec_results.reset_index(drop=True),
@@ -342,17 +341,17 @@ def test_rao_voltage_monitoring(rao_provider: str):
 
     network = pp.network.load(DATA_DIR.joinpath("rao/monitoring.xiidm"))
     parameters = RaoParameters.from_file_source(DATA_DIR.joinpath("rao/monitoring_parameters.json"))
-    load_flow_parameters = parameters.search_tree_parameters.loadflow_and_sensitivity_parameters.sensitivity_parameters.load_flow_parameters
     crac = Crac.from_file_source(network, DATA_DIR.joinpath("rao/voltage_monitoring_crac.json"))
 
     rao_runner = pp.rao.create_rao()
     result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
-    result_with_voltage_monitoring = rao_runner.run_voltage_monitoring(crac, network, result, load_flow_parameters, "OpenLoadFlow")
+    result_with_voltage_monitoring = rao_runner.run_voltage_monitoring(crac, network, result, parameters, "OpenLoadFlow")
 
     voltage_cnec_results = result_with_voltage_monitoring.get_voltage_cnec_results()
 
     expected = pd.DataFrame(columns=['cnec_id', 'optimized_instant', 'contingency', 'side', 'min_voltage', 'max_voltage', 'margin'],
-                            data=[["vc", "curative", "coL1", "ONE", 363.622121, 363.622121, -13.622121]])
+                            data=[["vc", "initial", "coL1", "ONE", nan, nan, nan],
+                                ["vc", "curative", "coL1", "ONE", 368.14964, 368.14964, -18.149641]])
 
     assert RaoComputationStatus.DEFAULT == result_with_voltage_monitoring.status()
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), voltage_cnec_results.reset_index(drop=True),

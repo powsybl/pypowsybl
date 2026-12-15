@@ -97,7 +97,10 @@ class TestRaoCrac:
     def test_flow_cnecs(self):
         df = self.crac.get_flow_cnecs()
         assert ['name', 'network_element_id', 'operator', 'border', 'instant',
-                'contingency_id', 'optimized', 'monitored', 'reliability_margin'] == list(df.columns)
+                'contingency_id', 'optimized', 'monitored', 'reliability_margin',
+                'lower_bound_1_a', 'upper_bound_1_a', 'lower_bound_2_a',
+                'upper_bound_2_a', 'lower_bound_1_mw', 'upper_bound_1_mw',
+                'lower_bound_2_mw', 'upper_bound_2_mw'] == list(df.columns)
         cnec = df.loc['cnec1prevId']
 
         assert 'cnec1prevId' == cnec['name']
@@ -113,7 +116,7 @@ class TestRaoCrac:
     def test_angle_cnecs(self):
         df = self.crac.get_angle_cnecs()
         assert ['name', 'exporting_network_element_id', 'importing_network_element_id', 'operator', 'border', 'instant',
-                'contingency_id', 'optimized', 'monitored', 'reliability_margin'] == list(df.columns)
+                'contingency_id', 'optimized', 'monitored', 'reliability_margin', 'lower_bound', 'upper_bound'] == list(df.columns)
         cnec = df.loc['angleCnecId']
 
         assert 'angleCnecName' == cnec['name']
@@ -130,7 +133,8 @@ class TestRaoCrac:
     def test_voltage_cnecs(self):
         df = self.crac.get_voltage_cnecs()
         assert ['name', 'network_element_id', 'operator', 'border', 'instant',
-                'contingency_id', 'optimized', 'monitored', 'reliability_margin'] == list(df.columns)
+                'contingency_id', 'optimized', 'monitored', 'reliability_margin',
+                'lower_bound', 'upper_bound'] == list(df.columns)
         cnec = df.loc['voltageCnecId']
 
         assert 'voltageCnecName' == cnec['name']
@@ -146,10 +150,9 @@ class TestRaoCrac:
     def test_thresholds(self):
         df = self.crac.get_thresholds()
         assert ['min', 'max', 'unit', 'side'] == list(df.columns)
-        threshold = df.loc['cnec1outageId']
+        threshold = df[df.unit=="AMPERE"].loc['cnec1outageId']
 
         assert -800.0 == threshold['min']
-        assert 'AMPERE' == threshold['unit']
         assert 'ONE' == threshold['side']
 
     def test_pst_range_actions(self):

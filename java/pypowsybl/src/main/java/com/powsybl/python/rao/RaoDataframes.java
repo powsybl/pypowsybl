@@ -583,8 +583,8 @@ public final class RaoDataframes {
             .booleans("optimized", AngleCnec::isOptimized)
             .booleans("monitored", AngleCnec::isMonitored)
             .doubles("reliability_margin", AngleCnec::getReliabilityMargin)
-            .optionalDoubles("lower_bound", a -> a.getLowerBound(Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
-            .optionalDoubles("upper_bound", a -> a.getUpperBound(Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("lower_bound", a -> a.getLowerBound(Unit.DEGREE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound", a -> a.getUpperBound(Unit.DEGREE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
             .build();
     }
 
@@ -625,14 +625,14 @@ public final class RaoDataframes {
                 for (Unit unit : new Unit[]{Unit.MEGAWATT, Unit.AMPERE}) {
                     Optional<Double> minThreshold = flowCnec.getLowerBound(side, unit);
                     Optional<Double> maxThreshold = flowCnec.getUpperBound(side, unit);
-                    if (minThreshold.isPresent() && maxThreshold.isPresent()) {
+                    if (minThreshold.isPresent() || maxThreshold.isPresent()) {
                         thresholds.add(new Threshold(flowCnec.getId(), minThreshold, maxThreshold, unit.name(), side.name()));
                     }
                 }
             }
         }
         for (AngleCnec angleCnec : crac.getAngleCnecs()) {
-            thresholds.add(new Threshold(angleCnec.getId(), angleCnec.getLowerBound(Unit.AMPERE), angleCnec.getUpperBound(Unit.AMPERE), Unit.AMPERE.name(), ""));
+            thresholds.add(new Threshold(angleCnec.getId(), angleCnec.getLowerBound(Unit.DEGREE), angleCnec.getUpperBound(Unit.DEGREE), Unit.DEGREE.name(), ""));
         }
         for (VoltageCnec voltageCnec : crac.getVoltageCnecs()) {
             thresholds.add(new Threshold(voltageCnec.getId(), voltageCnec.getLowerBound(Unit.KILOVOLT), voltageCnec.getUpperBound(Unit.KILOVOLT), Unit.KILOVOLT.name(), ""));
