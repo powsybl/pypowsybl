@@ -13,6 +13,7 @@ import queue
 from logging import handlers
 import pytest
 import math
+import re
 
 from numpy import nan
 
@@ -231,27 +232,24 @@ def validate_fast_rao_parameters(parameters: RaoParameters):
     assert parameters.fast_rao_parameters.add_unsecure_cnecs == True
     assert math.isclose(parameters.fast_rao_parameters.margin_limit, 10.0)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_from_files(rao_provider: str):
+def test_rao_from_files():
     network =  pp.network.load(DATA_DIR.joinpath("rao/rao_network.uct"))
 
     rao_runner = pp.rao.create_rao()
     result = rao_runner.run(network=network,
                             parameters=RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters.json")),
-                            rao_provider=rao_provider,
                             crac=Crac.from_file_source(network, DATA_DIR.joinpath("rao/rao_crac.json")),
                             loop_flow_glsk=RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/rao_glsk.xml")))
     assert RaoComputationStatus.DEFAULT == result.status()
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_from_buffers(rao_provider: str):
+def test_rao_from_buffers():
     network =  pp.network.load(DATA_DIR.joinpath("rao/rao_network.uct"))
     crac = Crac.from_buffer_source(network, io.BytesIO(open(DATA_DIR.joinpath("rao/rao_crac.json"), "rb").read()))
     glsk = RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/rao_glsk.xml"))
     parameters = RaoParameters.from_buffer_source(io.BytesIO(open(DATA_DIR.joinpath("rao/rao_parameters.json"), "rb").read()))
 
     rao_runner = pp.rao.create_rao()
-    result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider, loop_flow_glsk=glsk)
+    result = rao_runner.run(crac, network, parameters, loop_flow_glsk=glsk)
 
     assert RaoComputationStatus.DEFAULT == result.status()
     json_result = result.to_json()
@@ -260,8 +258,7 @@ def test_rao_from_buffers(rao_provider: str):
     expected_keys = ['type', 'version', 'info', 'secure', 'remedialActionActivations', "extensions"]
     assert list(json_result.keys()) == expected_keys
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_angle_monitoring_redispatching(rao_provider: str):
+def test_rao_angle_monitoring_redispatching():
     """
     AngleCNECs are required in CRAC in order to run angle monitoring.
     """
@@ -272,14 +269,13 @@ def test_rao_angle_monitoring_redispatching(rao_provider: str):
     monitoring_glsk = RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/GlskB45test.xml"))
 
     rao_runner = pp.rao.create_rao()
-    result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
+    result = rao_runner.run(crac, network, parameters)
     result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, parameters, "OpenLoadFlow",
                                                                    monitoring_glsk=monitoring_glsk)
 
     check_rao_monitoring_result(result_with_angle_monitoring)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_angle_monitoring_with_results_from_file(rao_provider: str):
+def test_rao_angle_monitoring_with_results_from_file():
     """
     Same test as rao angle monitoring but without a rao run and with a result loaded from file
     """
@@ -308,8 +304,7 @@ def check_rao_monitoring_result(result: RaoResult):
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), angle_cnec_results.reset_index(drop=True),
                                   check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_angle_monitoring_topological_action(rao_provider: str):
+def test_rao_angle_monitoring_topological_action():
     """
     AngleCNECs are required in CRAC in order to run angle monitoring.
     """
@@ -321,7 +316,7 @@ def test_rao_angle_monitoring_topological_action(rao_provider: str):
     rao_runner = pp.rao.create_rao()
     monitoring_glsk = RaoGlsk.from_file_source(DATA_DIR.joinpath("rao/GlskB45test.xml"))
 
-    result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
+    result = rao_runner.run(crac, network, parameters)
     result_with_angle_monitoring = rao_runner.run_angle_monitoring(crac, network, result, parameters, "OpenLoadFlow", monitoring_glsk=monitoring_glsk)
     angle_cnec_results = result_with_angle_monitoring.get_angle_cnec_results()
 
@@ -333,8 +328,7 @@ def test_rao_angle_monitoring_topological_action(rao_provider: str):
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), angle_cnec_results.reset_index(drop=True),
                                   check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_voltage_monitoring(rao_provider: str):
+def test_rao_voltage_monitoring():
     """
     VoltageCNECs are required in CRAC in order to run voltage monitoring.
     """
@@ -344,7 +338,7 @@ def test_rao_voltage_monitoring(rao_provider: str):
     crac = Crac.from_file_source(network, DATA_DIR.joinpath("rao/voltage_monitoring_crac.json"))
 
     rao_runner = pp.rao.create_rao()
-    result = rao_runner.run(crac, network, parameters, rao_provider=rao_provider)
+    result = rao_runner.run(crac, network, parameters)
     result_with_voltage_monitoring = rao_runner.run_voltage_monitoring(crac, network, result, parameters, "OpenLoadFlow")
 
     voltage_cnec_results = result_with_voltage_monitoring.get_voltage_cnec_results()
@@ -357,9 +351,8 @@ def test_rao_voltage_monitoring(rao_provider: str):
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), voltage_cnec_results.reset_index(drop=True),
                                   check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_cnec_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_cnec_results():
+    result = run_rao_12_node_with_curative()
 
     # Flow cnecs
     df_flow_cnecs = result.get_flow_cnec_results()
@@ -383,9 +376,8 @@ def test_rao_cnec_results(rao_provider: str):
     df_angle_cnecs = result.get_angle_cnec_results()
     assert list(df_angle_cnecs.columns) == ['cnec_id', 'optimized_instant', 'contingency', 'angle', 'margin']
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_remedial_action_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_remedial_action_results():
+    result = run_rao_12_node_with_curative()
 
     # Ra results
     ra_results = result.get_remedial_action_results()
@@ -398,9 +390,8 @@ def test_rao_remedial_action_results(rao_provider: str):
     expected = expected.sort_values(['remedial_action_id', 'optimized_instant'], ascending=[True, True]) # Sort to avoid row order difference
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), ra_results.reset_index(drop=True), check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_network_action_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_network_action_results():
+    result = run_rao_12_node_with_curative()
 
     # Ra results
     network_action_results = result.get_network_action_results()
@@ -411,9 +402,8 @@ def test_rao_network_action_results(rao_provider: str):
     expected = expected.sort_values(['remedial_action_id', 'optimized_instant'], ascending=[True, True]) # Sort to avoid row order difference
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), network_action_results.reset_index(drop=True), check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_pst_range_action_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_pst_range_action_results():
+    result = run_rao_12_node_with_curative()
 
     # Ra results
     pst_range_action_results = result.get_pst_range_action_results()
@@ -427,9 +417,8 @@ def test_rao_pst_range_action_results(rao_provider: str):
     expected = expected.sort_values(['remedial_action_id', 'optimized_instant'], ascending=[True, True])  # Sort to avoid row order difference
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), pst_range_action_results.reset_index(drop=True), check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_range_action_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_range_action_results():
+    result = run_rao_12_node_with_curative()
 
     # Ra results
     range_action_results = result.get_range_action_results()
@@ -442,9 +431,8 @@ def test_rao_range_action_results(rao_provider: str):
     expected = expected.sort_values(['remedial_action_id', 'optimized_instant'], ascending=[True, True])  # Sort to avoid row order difference
     pd.testing.assert_frame_equal(expected.reset_index(drop=True), range_action_results.reset_index(drop=True), check_dtype=False, check_index_type=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_cost_results(rao_provider: str):
-    result = run_rao_12_node_with_curative(rao_provider)
+def test_rao_cost_results():
+    result = run_rao_12_node_with_curative()
 
     # Cost results
     cost_results_df = result.get_cost_results()
@@ -469,8 +457,7 @@ def test_rao_cost_results(rao_provider: str):
                                   [0.0]])
     pd.testing.assert_frame_equal(expected_virtual, virtual_cost_df, check_dtype=False, check_like=True)
 
-@pytest.mark.parametrize("rao_provider", RAO_PROVIDERS)
-def test_rao_log_filter(rao_provider: str):
+def test_rao_log_filter():
     logger = logging.getLogger('powsybl')
     logger.setLevel(logging.INFO)
     logger.addFilter(RaoLogFilter())
@@ -480,20 +467,28 @@ def test_rao_log_filter(rao_provider: str):
     handler = handlers.QueueHandler(q)
     logger.addHandler(handler)
 
-    run_rao_12_node_with_curative(rao_provider)
+    run_rao_12_node_with_curative()
 
     # Only open rao logs
     for i in range(len(q.queue)):
         assert("com.powsybl.openrao" in q.queue[i].java_logger_name)
 
 
-def run_rao_12_node_with_curative(rao_provider: str):
+def run_rao_12_node_with_curative():
     network =  pp.network.load(DATA_DIR.joinpath("rao/12_node_network.uct"))
     rao_runner = pp.rao.create_rao()
     return rao_runner.run(Crac.from_file_source(network, DATA_DIR.joinpath("rao/N-1_case_crac_curative.json")),
                           network,
-                          parameters=RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters_with_curative.json")),
-                          rao_provider=rao_provider)
+                          parameters=RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters_with_curative.json")))
+
+def test_deprecated_rao_provider():
+    network =  pp.network.load(DATA_DIR.joinpath("rao/12_node_network.uct"))
+    rao_runner = pp.rao.create_rao()
+    with pytest.warns(DeprecationWarning, match=re.escape("Since v1.18.0, rao_provider is deprecated and OpenRAO is now the only provider.")):
+        rao_runner.run(Crac.from_file_source(network, DATA_DIR.joinpath("rao/N-1_case_crac_curative.json")),
+                       network,
+                       parameters=RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters_with_curative.json")),
+                       rao_provider="SearchTreeRAO")
 
 def parameters_round_trip():
     # Load from file

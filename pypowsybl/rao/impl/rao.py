@@ -23,12 +23,12 @@ class Rao:
     def __init__(self, handle: _pypowsybl.JavaHandle):
         self._handle = handle
 
-    def run(self, crac: Crac, network: Network, parameters: Optional[RaoParameters] = None, rao_provider: str = "SearchTreeRao", loop_flow_glsk: Optional[Glsk] = None) -> RaoResult:
+    def run(self, crac: Crac, network: Network, parameters: Optional[RaoParameters] = None, rao_provider: Optional[str] = None, loop_flow_glsk: Optional[Glsk] = None) -> RaoResult:
         """
         Run a rao from a set of input buffers
         """
-        if rao_provider is None or rao_provider != "OpenRAO":
-            warn("Since v1.18.0, rao_provider is deprecated in OpenRAO is now the only provider.", DeprecationWarning)
+        if rao_provider is not None:
+            warn("Since v1.18.0, rao_provider is deprecated and OpenRAO is now the only provider.", DeprecationWarning)
 
         if parameters is None:
             parameters = RaoParameters()
