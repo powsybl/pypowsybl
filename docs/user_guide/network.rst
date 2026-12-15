@@ -77,7 +77,7 @@ To see the list of available post processors:
 .. doctest::
 
    >>> pp.network.get_import_post_processors()
-   ['geoJsonImporter', 'loadflowResultsCompletion', 'replaceTieLinesByLines']
+   ['geoJsonImporter', 'loadflowResultsCompletion', 'replaceIdsByNames', 'replaceTieLinesByLines']
 
 Then a list of post processors can be pass to the load function:
 
