@@ -448,7 +448,7 @@ jobs:
 
       - name: Set up native libraries
         run: |
-          unzip binaries.zip
+          ${{ inputs.python-command }} -m zipfile -e binaries.zip .
 
       - name: Install Ipopt (Linux, via micromamba)
         if: (matrix.config.name == 'ubuntu' || matrix.config.name == 'ubuntu-arm64')
