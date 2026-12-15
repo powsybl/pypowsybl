@@ -49,6 +49,7 @@ from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.network_statistics import NetworkStatistics
 from pypowsybl.opf.impl.parameters import OptimalPowerFlowParameters, OptimalPowerFlowMode
 from pypowsybl.opf.impl.acdc_network_validator import validate_acdc_network
+from pypowsybl.opf.impl.settings import WriteBack
 logger = logging.getLogger(__name__)
 
 
@@ -62,9 +63,9 @@ def is_converged(status: poi.TerminationStatusCode) -> bool:
     return status in (poi.TerminationStatusCode.OPTIMAL, poi.TerminationStatusCode.LOCALLY_SOLVED)
 
 
-def solve(network: Network, parameters: OptimalPowerFlowParameters) -> SolveOutcome:
+def solve(network: Network, parameters: OptimalPowerFlowParameters, write_back: WriteBack) -> SolveOutcome:
     """Build the optimization model of the given mode, solve it, and write the solution back to the network
-    on success."""
+    as the write back rule says."""
     validate_acdc_network(network)
 
     with NetworkCache(network) as network_cache:
@@ -128,7 +129,7 @@ def solve(network: Network, parameters: OptimalPowerFlowParameters) -> SolveOutc
 
         objective = opf_model.model.get_model_attribute(poi.ModelAttribute.ObjectiveValue)
         converged = is_converged(status)
-        if converged:
+        if converged and write_back == WriteBack.ON_SUCCESS:
             opf_model.update_network()
 
         network_stats.print()

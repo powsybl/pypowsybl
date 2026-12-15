@@ -12,7 +12,7 @@ from pypowsybl.opf.impl import settings as settings_module
 from pypowsybl.opf.impl.parameters import OptimalPowerFlowMode, OptimalPowerFlowParameters
 from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
 from pypowsybl.opf.impl.result import OpfResult
-from pypowsybl.opf.impl.settings import Settings, WriteBack
+from pypowsybl.opf.impl.settings import Settings
 from pypowsybl.opf.impl.solve import is_converged, solve
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 
@@ -45,10 +45,8 @@ def run(network: Network,
     settings = copy.deepcopy(settings if settings is not None else settings_module.settings)
     if problem.limits.default_voltage_bounds is None:
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
-    if settings.write_back != WriteBack.ON_SUCCESS:
-        raise NotImplementedError(f"Write back {settings.write_back.name} is not implemented yet")
 
-    outcome = solve(network, _to_legacy_parameters(problem, parameters))
+    outcome = solve(network, _to_legacy_parameters(problem, parameters), settings.write_back)
 
     return OpfResult(converged=is_converged(outcome.status),
                      status=outcome.status.name,

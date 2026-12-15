@@ -31,6 +31,7 @@ from pypowsybl.network import Network
 from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
 from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
 from pypowsybl.opf.impl.run import run
+from pypowsybl.opf.impl.settings import WriteBack
 from pypowsybl.opf.impl.solve import is_converged, solve
 from test_opf_acdc_reference_cases import create_back_to_back_dc_network
 
@@ -223,7 +224,7 @@ def test_run_on_the_ready_made_problem_reproduces_the_golden_master(case: Case):
 
 def record_case(case: Case) -> dict:
     network = case.create_network()
-    outcome = solve(network, case.create_parameters())
+    outcome = solve(network, case.create_parameters(), WriteBack.ON_SUCCESS)
     return {'converged': is_converged(outcome.status), 'objective': outcome.objective,
             'state': network_state(network)}
 
