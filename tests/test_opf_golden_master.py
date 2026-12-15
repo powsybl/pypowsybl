@@ -6,9 +6,10 @@
 #
 """Golden master of the OPF solutions, used as a non-regression net during the OPF API refactoring.
 
-Each case runs the OPF, then compares the network state written back (per unit) with a recorded file, within an
-absolute tolerance. The tolerance is above the solver noise across platforms and well below the effect of a wiring
-error (missing penalty or limit, parameter not passed on, fallback ignored).
+Each case runs the OPF, through run_ac and through run() on the matching ready-made problem, then compares the network state written back (per unit) and the objective value with a
+recorded file, within absolute tolerances. The tolerances are above the solver noise across platforms and well below
+the effect of a wiring error (missing penalty or limit, parameter not passed on, fallback ignored).
+The objective is recorded with the legacy formulation of each mode.
 
 To regenerate the recorded files, from the ``tests`` directory::
 
@@ -28,6 +29,9 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import Network
 from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
+from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
+from pypowsybl.opf.impl.run import run
+from pypowsybl.opf.impl.solve import is_converged, solve
 from test_opf_acdc_reference_cases import create_back_to_back_dc_network
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
@@ -35,6 +39,9 @@ if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
 
 GOLDEN_MASTER_DIR = pathlib.Path(__file__).parent.parent / 'data' / 'opf_golden_master'
 TOLERANCE = 1e-3
+# The objective is a sum of squared deviations, flat at the optimum: its solver noise is below 2e-8 (Ipopt tol 1e-8
+# versus 1e-10), while a 1 % error on a penalty weight moves it by about 1e-3.
+OBJECTIVE_TOLERANCE = 1e-6
 
 # Network state compared after the run, per element table: the attributes written back by the OPF.
 COMPARED_ATTRIBUTES: dict[str, list[str]] = {
@@ -87,32 +94,42 @@ def parameters_of_example_4() -> OptimalPowerFlowParameters:
                                       default_voltage_bounds=(0.9, 1.1))
 
 
+def problem_of_example_4() -> OpfProblem:
+    problem = catalog.redispatching()
+    problem.limits.reactive_bounds_reduction = 0.2
+    problem.limits.default_voltage_bounds = (0.9, 1.1)
+    problem.model = AcDcModel(twt_split_shunt_admittance=True)
+    return problem
+
+
 @dataclass(frozen=True)
 class Case:
     name: str
     create_network: Callable[[], Network]
     create_parameters: Callable[[], OptimalPowerFlowParameters]
+    create_problem: Callable[[], OpfProblem]
 
 
 def _mode(mode: OptimalPowerFlowMode) -> Callable[[], OptimalPowerFlowParameters]:
     return lambda: OptimalPowerFlowParameters(mode=mode)
 
 
-LOADFLOW = _mode(OptimalPowerFlowMode.LOADFLOW)
-REDISPATCHING = _mode(OptimalPowerFlowMode.REDISPATCHING)
-ACDC = _mode(OptimalPowerFlowMode.ACDC)
+LOADFLOW = (_mode(OptimalPowerFlowMode.LOADFLOW), catalog.loadflow)
+REDISPATCHING = (_mode(OptimalPowerFlowMode.REDISPATCHING), catalog.redispatching)
+ACDC = (_mode(OptimalPowerFlowMode.ACDC), catalog.acdc)
+EXAMPLE_4 = (parameters_of_example_4, problem_of_example_4)
 
 CASES = [
-    Case('loadflow_ieee14', pp.network.create_ieee14, LOADFLOW),
-    Case('loadflow_ieee118', pp.network.create_ieee118, LOADFLOW),
-    Case('loadflow_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, LOADFLOW),
-    Case('loadflow_micro_grid_be', pp.network.create_micro_grid_be_network, LOADFLOW),
-    Case('loadflow_ac_dc_bipolar_voltage_regulator_on', create_ac_dc_bipolar_with_voltage_regulator_on, LOADFLOW),
-    Case('redispatching_ieee14_current_limit', create_ieee14_with_current_limit, REDISPATCHING),
-    Case('redispatching_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, REDISPATCHING),
-    Case('acdc_ac_dc_bipolar', pp.network.create_ac_dc_bipolar_network, ACDC),
-    Case('acdc_back_to_back', create_back_to_back_dc_network, ACDC),
-    Case('parameters_ieee14', create_ieee14_sensitive_to_parameters, parameters_of_example_4),
+    Case('loadflow_ieee14', pp.network.create_ieee14, *LOADFLOW),
+    Case('loadflow_ieee118', pp.network.create_ieee118, *LOADFLOW),
+    Case('loadflow_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, *LOADFLOW),
+    Case('loadflow_micro_grid_be', pp.network.create_micro_grid_be_network, *LOADFLOW),
+    Case('loadflow_ac_dc_bipolar_voltage_regulator_on', create_ac_dc_bipolar_with_voltage_regulator_on, *LOADFLOW),
+    Case('redispatching_ieee14_current_limit', create_ieee14_with_current_limit, *REDISPATCHING),
+    Case('redispatching_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, *REDISPATCHING),
+    Case('acdc_ac_dc_bipolar', pp.network.create_ac_dc_bipolar_network, *ACDC),
+    Case('acdc_back_to_back', create_back_to_back_dc_network, *ACDC),
+    Case('parameters_ieee14', create_ieee14_sensitive_to_parameters, *EXAMPLE_4),
 ]
 
 
@@ -174,6 +191,13 @@ def compare_states(expected: dict, actual: dict, tolerance: float) -> tuple[list
     return differences, max_deviation
 
 
+def assert_state_reproduced(case: Case, expected: dict, actual: dict) -> None:
+    differences, max_deviation = compare_states(expected, actual, TOLERANCE)
+    # Shown with pytest -rP: the deviation observed on each platform, to tighten the tolerance if the margin allows.
+    print(f'{case.name} on {platform.system()} {platform.machine()}: max deviation {max_deviation:.3g}')
+    assert not differences, '\n'.join(differences)
+
+
 @pytest.mark.parametrize('case', CASES, ids=[case.name for case in CASES])
 def test_run_ac_reproduces_the_golden_master(case: Case):
     expected = json.loads(golden_master_file(case).read_text())
@@ -181,16 +205,33 @@ def test_run_ac_reproduces_the_golden_master(case: Case):
     actual = run_case(case)
 
     assert actual['converged'] == expected['converged']
-    differences, max_deviation = compare_states(expected['state'], actual['state'], TOLERANCE)
-    # Shown with pytest -rP: the deviation observed on each platform, to tighten the tolerance if the margin allows.
-    print(f'{case.name} on {platform.system()} {platform.machine()}: max deviation {max_deviation:.3g}')
-    assert not differences, '\n'.join(differences)
+    assert_state_reproduced(case, expected['state'], actual['state'])
+
+
+@pytest.mark.parametrize('case', CASES, ids=[case.name for case in CASES])
+def test_run_on_the_ready_made_problem_reproduces_the_golden_master(case: Case):
+    expected = json.loads(golden_master_file(case).read_text())
+    network = case.create_network()
+
+    result = run(network, case.create_problem())
+
+    assert result.converged == expected['converged']
+    print(f'{case.name}: objective deviation {abs(result.objective - expected["objective"]):.3g}')
+    assert result.objective == pytest.approx(expected['objective'], abs=OBJECTIVE_TOLERANCE)
+    assert_state_reproduced(case, expected['state'], network_state(network))
+
+
+def record_case(case: Case) -> dict:
+    network = case.create_network()
+    outcome = solve(network, case.create_parameters())
+    return {'converged': is_converged(outcome.status), 'objective': outcome.objective,
+            'state': network_state(network)}
 
 
 def regenerate() -> None:
     GOLDEN_MASTER_DIR.mkdir(parents=True, exist_ok=True)
     for case in CASES:
-        result = run_case(case)
+        result = record_case(case)
         golden_master_file(case).write_text(json.dumps(result, indent=1, sort_keys=True) + '\n')
         print(f'{case.name}: converged={result["converged"]}')
 

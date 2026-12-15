@@ -1,5 +1,6 @@
 {
  "converged": true,
+ "objective": 7.763620857303977e-10,
  "state": {
   "buses": {
    "v_angle": {
