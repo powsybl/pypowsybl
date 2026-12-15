@@ -275,7 +275,7 @@ public final class RaoCFunctions {
 
     @CEntryPoint(name = "runRao")
     public static ObjectHandle runRao(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle cracHandle, ObjectHandle raoContextHandle,
-                                      RaoParametersPointer parametersPointer, CCharPointer raoProviderPtr, ExceptionHandlerPointer exceptionHandlerPtr) {
+                                      RaoParametersPointer parametersPointer, ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
             @Override
             public ObjectHandle get() throws IOException {
