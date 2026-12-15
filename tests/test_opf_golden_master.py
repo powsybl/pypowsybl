@@ -6,10 +6,13 @@
 #
 """Golden master of the OPF solutions, used as a non-regression net during the OPF API refactoring.
 
-Each case runs the OPF, through run_ac and through run() on the matching ready-made problem, then compares the network state written back (per unit) and the objective value with a
-recorded file, within absolute tolerances. The tolerances are above the solver noise across platforms and well below
-the effect of a wiring error (missing penalty or limit, parameter not passed on, fallback ignored).
-The objective is recorded with the legacy formulation of each mode.
+Each case runs the OPF, through run_ac and through run() on the matching ready-made problem, then compares the
+network state written back (per unit) and the objective value with a recorded file, within absolute tolerances. The
+tolerances are above the solver noise across platforms and well below the effect of a wiring error (missing penalty
+or limit, parameter not passed on, fallback ignored).
+
+The recorded files come from the legacy formulation of each mode, before the refactoring. Regenerating them records
+the current formulation, through run() on the ready-made problems.
 
 To regenerate the recorded files, from the ``tests`` directory::
 
@@ -31,8 +34,6 @@ from pypowsybl.network import Network
 from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
 from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
 from pypowsybl.opf.impl.run import run
-from pypowsybl.opf.impl.settings import WriteBack
-from pypowsybl.opf.impl.solve import is_converged, solve
 from test_opf_acdc_reference_cases import create_back_to_back_dc_network
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
@@ -68,7 +69,7 @@ def create_ieee14_with_current_limit() -> Network:
 
 
 def create_ieee14_sensitive_to_parameters() -> Network:
-    """ieee14 with the L7-9-1 limit, where the parameters of example 4 all change the solution.
+    """ieee14 with the L7-9-1 limit, where the custom redispatching parameters all change the solution.
 
     The transformers get a shunt susceptance, so that twt_split_shunt_admittance matters, and the reactive load at
     bus 14 pulls its voltage down to the 0.9 lower bound.
@@ -88,14 +89,14 @@ def create_ac_dc_bipolar_with_voltage_regulator_on() -> Network:
     return network
 
 
-def parameters_of_example_4() -> OptimalPowerFlowParameters:
+def custom_redispatching_parameters() -> OptimalPowerFlowParameters:
     return OptimalPowerFlowParameters(mode=OptimalPowerFlowMode.REDISPATCHING,
                                       reactive_bounds_reduction=0.2,
                                       twt_split_shunt_admittance=True,
                                       default_voltage_bounds=(0.9, 1.1))
 
 
-def problem_of_example_4() -> OpfProblem:
+def custom_redispatching_problem() -> OpfProblem:
     problem = catalog.redispatching()
     problem.limits.reactive_bounds_reduction = 0.2
     problem.limits.default_voltage_bounds = (0.9, 1.1)
@@ -118,7 +119,7 @@ def _mode(mode: OptimalPowerFlowMode) -> Callable[[], OptimalPowerFlowParameters
 LOADFLOW = (_mode(OptimalPowerFlowMode.LOADFLOW), catalog.loadflow)
 REDISPATCHING = (_mode(OptimalPowerFlowMode.REDISPATCHING), catalog.redispatching)
 ACDC = (_mode(OptimalPowerFlowMode.ACDC), catalog.acdc)
-EXAMPLE_4 = (parameters_of_example_4, problem_of_example_4)
+CUSTOM_REDISPATCHING = (custom_redispatching_parameters, custom_redispatching_problem)
 
 CASES = [
     Case('loadflow_ieee14', pp.network.create_ieee14, *LOADFLOW),
@@ -130,7 +131,7 @@ CASES = [
     Case('redispatching_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, *REDISPATCHING),
     Case('acdc_ac_dc_bipolar', pp.network.create_ac_dc_bipolar_network, *ACDC),
     Case('acdc_back_to_back', create_back_to_back_dc_network, *ACDC),
-    Case('parameters_ieee14', create_ieee14_sensitive_to_parameters, *EXAMPLE_4),
+    Case('parameters_ieee14', create_ieee14_sensitive_to_parameters, *CUSTOM_REDISPATCHING),
 ]
 
 
@@ -224,9 +225,8 @@ def test_run_on_the_ready_made_problem_reproduces_the_golden_master(case: Case):
 
 def record_case(case: Case) -> dict:
     network = case.create_network()
-    outcome = solve(network, case.create_parameters(), WriteBack.ON_SUCCESS)
-    return {'converged': is_converged(outcome.status), 'objective': outcome.objective,
-            'state': network_state(network)}
+    result = run(network, case.create_problem())
+    return {'converged': result.converged, 'objective': result.objective, 'state': network_state(network)}
 
 
 def regenerate() -> None:

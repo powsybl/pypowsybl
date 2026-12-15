@@ -5,22 +5,16 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 import copy
-from typing import Callable, Optional
+from typing import Optional
 
 from pypowsybl.network import Network
 from pypowsybl.opf.impl import settings as settings_module
-from pypowsybl.opf.impl.parameters import OptimalPowerFlowMode, OptimalPowerFlowParameters
-from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
+from pypowsybl.opf.impl.problem import OpfProblem
 from pypowsybl.opf.impl.result import OpfResult
 from pypowsybl.opf.impl.settings import Settings
 from pypowsybl.opf.impl.solve import is_converged, solve
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
-
-_READY_MADE_PROBLEMS: list[tuple[OptimalPowerFlowMode, Callable[[], OpfProblem]]] = [
-    (OptimalPowerFlowMode.LOADFLOW, catalog.loadflow),
-    (OptimalPowerFlowMode.REDISPATCHING, catalog.redispatching),
-    (OptimalPowerFlowMode.ACDC, catalog.acdc),
-]
+from pypowsybl.opf.impl.translator import translate
 
 
 def run(network: Network,
@@ -46,7 +40,8 @@ def run(network: Network,
     if problem.limits.default_voltage_bounds is None:
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
 
-    outcome = solve(network, _to_legacy_parameters(problem, parameters), settings.write_back)
+    translation = translate(problem, parameters)
+    outcome = solve(network, translation, settings.write_back)
 
     return OpfResult(converged=is_converged(outcome.status),
                      status=outcome.status.name,
@@ -54,29 +49,3 @@ def run(network: Network,
                      problem=problem,
                      parameters=parameters,
                      settings=settings)
-
-
-def _legacy_mode(problem: OpfProblem) -> OptimalPowerFlowMode:
-    """Mode whose ready-made problem has the same cost function, controls and enforced limits.
-
-    Provisional: the translator will build the model from the problem itself.
-    """
-    for mode, create_ready_made_problem in _READY_MADE_PROBLEMS:
-        ready_made = create_ready_made_problem()
-        if (type(problem.cost_function) is type(ready_made.cost_function)  # pylint: disable=unidiomatic-typecheck
-                and problem.controls == ready_made.controls
-                and problem.limits.enforced == ready_made.limits.enforced):
-            return mode
-    raise NotImplementedError("Only the ready-made problems of the catalog can be run for now")
-
-
-def _to_legacy_parameters(problem: OpfProblem, parameters: SolveParameters) -> OptimalPowerFlowParameters:
-    if type(problem.model) is not AcDcModel:  # pylint: disable=unidiomatic-typecheck
-        raise NotImplementedError("Only the AcDcModel network model can be run for now")
-    assert problem.limits.default_voltage_bounds is not None
-    return OptimalPowerFlowParameters(
-        reactive_bounds_reduction=problem.limits.reactive_bounds_reduction,
-        twt_split_shunt_admittance=problem.model.twt_split_shunt_admittance,
-        mode=_legacy_mode(problem),
-        default_voltage_bounds=problem.limits.default_voltage_bounds,
-        solver_type=parameters.engine).with_solver_options(parameters.engine_options)

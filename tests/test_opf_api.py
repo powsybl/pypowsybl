@@ -27,8 +27,6 @@ from pypowsybl.opf.impl.target import Quantity, Target
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
-not_implemented = pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="run() is not implemented yet")
-
 INFEASIBLE_VOLTAGE_BOUNDS = (1.5, 1.5)
 
 
@@ -76,14 +74,14 @@ def test_ready_made_problem_is_a_new_instance(factory):
     assert other.model == reference.model
 
 
-def test_example_1_loadflow():
-    """Example 1: running the loadflow problem on the IEEE 14 network converges."""
+def test_loadflow_problem_converges():
+    """Running the loadflow problem on the IEEE 14 network converges."""
     result = run(pp.network.create_ieee14(), catalog.loadflow())
     assert result.converged
 
 
-def test_example_4_legacy_call():
-    """Example 4: the legacy pp.opf.run_ac entry point still converges with redispatching mode and custom
+def test_legacy_run_ac_with_custom_parameters_converges():
+    """The legacy pp.opf.run_ac entry point still converges with redispatching mode and custom
     parameters.
     """
     network = pp.network.create_ieee14()
@@ -93,11 +91,8 @@ def test_example_4_legacy_call():
     assert converged
 
 
-@not_implemented
-def test_example_5_user_cost_function_run():
-    """Example 5: running a problem with a user-defined cost function converges (expected failure until
-    run() is implemented).
-    """
+def test_problem_with_user_cost_function_converges():
+    """Running a problem with a user-defined cost function converges."""
     problem = catalog.loadflow()
     problem.cost_function = MinimizeTotalGeneration()
     problem.controls[GEN_P] = Variable()
@@ -157,12 +152,19 @@ def test_changing_the_problem_after_the_run_does_not_change_the_result():
     assert result.problem.limits.reactive_bounds_reduction == 0.1
 
 
-def test_problem_matching_no_ready_made_problem_is_not_supported_yet():
-    """Provisional: until the translator exists, run() only solves the ready-made problems."""
+def test_enforcing_a_limit_other_than_line_current_is_rejected():
     problem = catalog.loadflow()
-    problem.controls[GEN_V] = Variable()
+    problem.limits.enforced.add(Target(ElementType.LINE, Quantity.VOLTAGE))
 
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match='LINE'):
+        run(pp.network.create_ieee14(), problem)
+
+
+def test_control_of_an_unsupported_family_is_rejected():
+    problem = catalog.loadflow()
+    problem.controls[Target(ElementType.LOAD, Quantity.ACTIVE_POWER)] = Penalized(quadratic=1.0)
+
+    with pytest.raises(ValueError, match='LOAD'):
         run(pp.network.create_ieee14(), problem)
 
 
@@ -176,9 +178,7 @@ WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers'
     (pp.network.create_ac_dc_bipolar_network, catalog.acdc),
 ])
 def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
-    """With write-back disabled, the run converges and the tables written by the OPF stay unchanged. The AC/DC
-    case covers example 3.
-    """
+    """With write-back disabled, the run converges and the tables written by the OPF stay unchanged."""
     network = create_network()
     before = {table: getattr(network, f'get_{table}')() for table in WRITTEN_BACK_TABLES}
 
@@ -197,3 +197,17 @@ def test_global_settings_do_not_change_the_legacy_entry_point():
     assert pp.opf.run_ac(network)
 
     assert not network.get_buses().equals(buses_before)
+
+
+def create_ieee14_with_battery() -> pp.network.Network:
+    network = pp.network.create_ieee14()
+    network.create_batteries(id='BAT', voltage_level_id='VL4', bus_id='B4', min_p=-50, max_p=50, target_p=10,
+                             target_q=0)
+    return network
+
+
+# No other test covers batteries: the network cache reads the voltageRegulation extension, which is not available.
+@pytest.mark.xfail(raises=pp.PyPowsyblError, strict=True,
+                   reason='The network cache cannot be built for a network with batteries')
+def test_a_network_with_batteries_can_be_solved():
+    assert run(create_ieee14_with_battery(), catalog.loadflow()).converged
