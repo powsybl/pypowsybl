@@ -14,15 +14,10 @@ from pyoptinterface import ExprBuilder
 
 import pypowsybl as pp
 from pypowsybl.network import ElementType
-from pypowsybl.opf import OptimalPowerFlowMode, OptimalPowerFlowParameters
-from pypowsybl.opf.impl.model.cost_function import CostFunction
+from pypowsybl.opf import (CostFunction, OptimalPowerFlowMode, OptimalPowerFlowParameters, Penalized, Quantity,
+                           Settings, Target, Variable, WriteBack, catalog)
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.problem import Penalized, Variable, catalog
-from pypowsybl.opf.impl.run import run
-from pypowsybl.opf.impl import settings as settings_module
-from pypowsybl.opf.impl.settings import Settings, WriteBack
-from pypowsybl.opf.impl.target import Quantity, Target
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -36,7 +31,8 @@ def reset_global_settings():
     yield
     default = Settings()
     for settings_field in dataclasses.fields(Settings):
-        setattr(settings_module.settings, settings_field.name, getattr(default, settings_field.name))
+        setattr(pp.opf.settings, settings_field.name, getattr(default, settings_field.name))
+
 
 GEN_P = Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)
 GEN_V = Target(ElementType.GENERATOR, Quantity.VOLTAGE)
@@ -76,7 +72,7 @@ def test_ready_made_problem_is_a_new_instance(factory):
 
 def test_loadflow_problem_converges():
     """Running the loadflow problem on the IEEE 14 network converges."""
-    result = run(pp.network.create_ieee14(), catalog.loadflow())
+    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow())
     assert result.converged
 
 
@@ -96,7 +92,7 @@ def test_problem_with_user_cost_function_converges():
     problem = catalog.loadflow()
     problem.cost_function = MinimizeTotalGeneration()
     problem.controls[GEN_P] = Variable()
-    result = run(pp.network.create_ieee14(), problem)
+    result = pp.opf.run(pp.network.create_ieee14(), problem)
     assert result.converged
 
 
@@ -104,15 +100,15 @@ def test_infeasible_problem_does_not_converge_and_reports_the_solver_status():
     problem = catalog.loadflow()
     problem.limits.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
 
-    result = run(pp.network.create_ieee14(), problem)
+    result = pp.opf.run(pp.network.create_ieee14(), problem)
 
     assert not result.converged
     assert result.status == 'LOCALLY_INFEASIBLE'
 
 
 def test_voltage_bounds_fall_back_on_the_settings_passed_to_run():
-    result = run(pp.network.create_ieee14(), catalog.loadflow(),
-                 settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow(),
+                        settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
 
     assert not result.converged
 
@@ -121,16 +117,16 @@ def test_voltage_bounds_of_the_problem_prevail_over_the_settings():
     problem = catalog.loadflow()
     problem.limits.default_voltage_bounds = (0.8, 1.1)
 
-    result = run(pp.network.create_ieee14(), problem,
-                 settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+    result = pp.opf.run(pp.network.create_ieee14(), problem,
+                        settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
 
     assert result.converged
 
 
 def test_global_settings_are_used_when_none_are_passed():
-    settings_module.settings.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
+    pp.opf.settings.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
 
-    result = run(pp.network.create_ieee14(), catalog.loadflow())
+    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow())
 
     assert not result.converged
 
@@ -138,14 +134,14 @@ def test_global_settings_are_used_when_none_are_passed():
 def test_run_does_not_change_the_problem_passed():
     problem = catalog.loadflow()
 
-    run(pp.network.create_ieee14(), problem)
+    pp.opf.run(pp.network.create_ieee14(), problem)
 
     assert problem.limits.default_voltage_bounds is None
 
 
 def test_changing_the_problem_after_the_run_does_not_change_the_result():
     problem = catalog.loadflow()
-    result = run(pp.network.create_ieee14(), problem)
+    result = pp.opf.run(pp.network.create_ieee14(), problem)
 
     problem.limits.reactive_bounds_reduction = 0.5
 
@@ -157,7 +153,7 @@ def test_enforcing_a_limit_other_than_line_current_is_rejected():
     problem.limits.enforced.add(Target(ElementType.LINE, Quantity.VOLTAGE))
 
     with pytest.raises(ValueError, match='LINE'):
-        run(pp.network.create_ieee14(), problem)
+        pp.opf.run(pp.network.create_ieee14(), problem)
 
 
 def test_control_of_an_unsupported_family_is_rejected():
@@ -165,7 +161,7 @@ def test_control_of_an_unsupported_family_is_rejected():
     problem.controls[Target(ElementType.LOAD, Quantity.ACTIVE_POWER)] = Penalized(quadratic=1.0)
 
     with pytest.raises(ValueError, match='LOAD'):
-        run(pp.network.create_ieee14(), problem)
+        pp.opf.run(pp.network.create_ieee14(), problem)
 
 
 # Network tables written back by the OPF.
@@ -182,7 +178,7 @@ def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
     network = create_network()
     before = {table: getattr(network, f'get_{table}')() for table in WRITTEN_BACK_TABLES}
 
-    result = run(network, problem(), settings=Settings(write_back=WriteBack.NEVER))
+    result = pp.opf.run(network, problem(), settings=Settings(write_back=WriteBack.NEVER))
 
     assert result.converged
     for table, df in before.items():
@@ -190,7 +186,7 @@ def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
 
 
 def test_global_settings_do_not_change_the_legacy_entry_point():
-    settings_module.settings.write_back = WriteBack.NEVER
+    pp.opf.settings.write_back = WriteBack.NEVER
     network = pp.network.create_ieee14()
     buses_before = network.get_buses()
 
@@ -210,4 +206,4 @@ def create_ieee14_with_battery() -> pp.network.Network:
 @pytest.mark.xfail(raises=pp.PyPowsyblError, strict=True,
                    reason='The network cache cannot be built for a network with batteries')
 def test_a_network_with_batteries_can_be_solved():
-    assert run(create_ieee14_with_battery(), catalog.loadflow()).converged
+    assert pp.opf.run(create_ieee14_with_battery(), catalog.loadflow()).converged
