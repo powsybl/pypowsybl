@@ -5,12 +5,23 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-from typing import Optional
+from typing import Callable, Optional
 
 from pypowsybl.network import Network
-from pypowsybl.opf.impl.parameters import OptimalPowerFlowParameters
-from pypowsybl.opf.impl.settings import WriteBack
-from pypowsybl.opf.impl.solve import is_converged, solve
+from pypowsybl.opf.impl.parameters import OptimalPowerFlowMode, OptimalPowerFlowParameters
+from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
+from pypowsybl.opf.impl.run import run
+from pypowsybl.opf.impl.settings import Settings, WriteBack
+from pypowsybl.opf.impl.solve_parameters import SolveParameters
+
+# Settings of the legacy entry points, independent of the global settings.
+LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
+
+_READY_MADE_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
+    OptimalPowerFlowMode.LOADFLOW: catalog.loadflow,
+    OptimalPowerFlowMode.REDISPATCHING: catalog.redispatching,
+    OptimalPowerFlowMode.ACDC: catalog.acdc,
+}
 
 
 # pip install pyoptinterface llvmlite tccbox
@@ -35,7 +46,21 @@ class OptimalPowerFlow:
         self._network = network
 
     def run(self, parameters: OptimalPowerFlowParameters) -> bool:
-        return is_converged(solve(self._network, parameters, WriteBack.ON_SUCCESS).status)
+        solve_parameters = SolveParameters(engine=parameters.solver_type,
+                                           engine_options=dict(parameters.solver_options))
+        return run(self._network, _to_problem(parameters), solve_parameters, LEGACY_SETTINGS).converged
+
+
+def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
+    """Ready-made problem of the mode, completed by the legacy parameters."""
+    create_problem = _READY_MADE_PROBLEMS.get(parameters.mode)
+    if create_problem is None:
+        raise ValueError(f"Expected a valid OPF mode and got {parameters.mode}")
+    problem = create_problem()
+    problem.limits.reactive_bounds_reduction = parameters.reactive_bounds_reduction
+    problem.limits.default_voltage_bounds = parameters.default_voltage_bounds
+    problem.model = AcDcModel(twt_split_shunt_admittance=parameters.twt_split_shunt_admittance)
+    return problem
 
 
 def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = None) -> bool:

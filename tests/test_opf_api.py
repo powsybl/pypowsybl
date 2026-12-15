@@ -187,3 +187,13 @@ def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
     assert result.converged
     for table, df in before.items():
         pd.testing.assert_frame_equal(getattr(network, f'get_{table}')(), df)
+
+
+def test_global_settings_do_not_change_the_legacy_entry_point():
+    settings_module.settings.write_back = WriteBack.NEVER
+    network = pp.network.create_ieee14()
+    buses_before = network.get_buses()
+
+    assert pp.opf.run_ac(network)
+
+    assert not network.get_buses().equals(buses_before)
