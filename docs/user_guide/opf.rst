@@ -31,21 +31,130 @@ Start by importing the network and OPF modules:
     import pypowsybl.network as n
     import pypowsybl.opf as opf
 
-Create a network, select an OPF mode, and run the calculation:
+Create a network, choose a problem, and run it:
 
 .. code-block:: python
 
     network = n.create_ieee14()
 
-    parameters = opf.OptimalPowerFlowParameters(
-        mode=opf.OptimalPowerFlowMode.LOADFLOW,
-        solver_type=opf.SolverType.IPOPT,
-    )
+    result = opf.run(network, opf.catalog.loadflow())
 
-    success = opf.run_ac(network, parameters)
+    if not result.converged:
+        raise RuntimeError(f"OPF did not converge: {result.status}")
 
-    if not success:
-        raise RuntimeError("OPF did not converge")
+:func:`run` takes the network, the problem to solve, and optionally the solve parameters and the settings:
+
+.. code-block:: python
+
+    result = opf.run(network, problem, parameters, settings)
+
+It works on copies of the problem, the parameters and the settings, taken when it starts: changing them afterwards
+does not affect the run nor its result.
+
+
+Ready-made problems
+-------------------
+
+The module ``opf.catalog`` builds ready-made problems. Each call returns a new :class:`OpfProblem`, which can be changed
+before running it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Problem
+     - What it solves
+   * - ``catalog.loadflow()``
+     - Keeps every control as close as possible to its setpoint, with a quadratic penalty on the deviation.
+   * - ``catalog.redispatching()``
+     - Enforces the permanent current limits of lines, at the lowest deviation of the active power and voltage of
+       generators and VSC converter stations from their setpoints. The controls of batteries and voltage source
+       converters are free.
+   * - ``catalog.acdc()``
+     - Minimizes the losses of the DC system (see the AC/DC model overview below). All controls are free.
+
+
+Describing a problem
+--------------------
+
+An :class:`OpfProblem` has four parts:
+
+- ``cost_function``: what is minimized besides the control penalties, or ``None``;
+- ``controls``: for each control, how it is treated;
+- ``limits``: which limits are enforced, and fallbacks for limits the network does not give;
+- ``model``: which network equations are solved.
+
+Controls
+~~~~~~~~
+
+Controls are rules per element family, keyed by a :class:`Target`: an element family and a :class:`Quantity`.
+The controls are the active power and the voltage of generators, batteries, VSC converter stations and voltage source
+converters. Each is given one of these treatments:
+
+- :class:`Penalized`: the control stays near its setpoint. The deviation ``delta`` from the setpoint adds
+  ``linear * delta + quadratic * delta**2`` to the objective. The linear term is signed;
+- :class:`Variable`: the control is free within its limits, without penalty. A control missing from the problem is
+  free as well.
+
+The elements that carry a control are:
+
+- active power: connected generators and batteries, rectifier VSC converter stations, voltage source converters in
+  ``P_PCC`` control mode;
+- voltage: elements with ``voltage_regulator_on``, on the bus they are connected to.
+
+For instance, to let the active power of generators move freely in the load flow problem:
+
+.. code-block:: python
+
+    from pypowsybl.network import ElementType
+
+    problem = opf.catalog.loadflow()
+    problem.controls[opf.Target(ElementType.GENERATOR, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
+
+Limits
+~~~~~~
+
+The bounds of the network variables are always enforced: bus voltages, active and reactive power of the units, and the
+placeholder DC limits listed at the end of this page. ``problem.limits`` (:class:`Limits`) adds:
+
+- ``enforced``: optional limits. Only ``Target(ElementType.LINE, Quantity.CURRENT)``, the permanent current limits of
+  lines, can be added for now; any other target raises a ``ValueError``;
+- ``reactive_bounds_reduction``: fraction by which the reactive power ranges of generators, batteries and VSC
+  converter stations are narrowed (0.1 by default);
+- ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none. When
+  ``None``, the value of the settings is used.
+
+Network model
+~~~~~~~~~~~~~
+
+``problem.model`` describes the network equations. :class:`AcDcModel`, the only model for now, solves the full AC and
+DC equations. Its ``twt_split_shunt_admittance`` option splits the shunt admittance of transformers between both sides.
+
+Custom cost function
+~~~~~~~~~~~~~~~~~~~~
+
+A cost function is a subclass of :class:`CostFunction` whose ``create`` method returns a pyoptinterface expression,
+built from the network data cache and the optimization variables. These two classes are internal: their interface may
+change. The following cost function minimizes the total generation. The active power variables of generators follow
+the load sign convention, so the generated power is their opposite:
+
+.. code-block:: python
+
+    import pyoptinterface as poi
+
+    class MinimizeTotalGeneration(opf.CostFunction):
+        def create(self, network_cache, variable_context):
+            cost = poi.ExprBuilder()
+            for gen_num, row in enumerate(network_cache.generators.itertuples(index=False)):
+                if row.bus_id:
+                    cost -= variable_context.gen_p_vars[gen_num]
+            return cost
+
+    problem = opf.catalog.loadflow()
+    problem.cost_function = MinimizeTotalGeneration()
+    problem.controls[opf.Target(ElementType.GENERATOR, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
+    result = opf.run(network, problem)
+
+A cost function can also override ``priced``, to declare the targets it puts a value on.
 
 
 Solver
@@ -56,20 +165,65 @@ The OPF uses `PyOptInterface <https://metab0t.github.io/PyOptInterface/>`_ with 
 The IPOPT native library is not shipped with PyPowSyBl nor PyOptInterface. When it is not available, running an OPF raises ``RuntimeError: IPOPT library is not loaded``. To install a precompiled IPOPT and make it discoverable, follow the `PyOptInterface IPOPT setup guide <https://metab0t.github.io/PyOptInterface/getting_started.html#ipopt>`_.
 
 
-Parameters
-----------
+Solve parameters
+----------------
 
-The calculation is configured with :class:`OptimalPowerFlowParameters`.
+:class:`SolveParameters` sets how a problem is solved: ``engine``, the solver (:class:`SolverType`, IPOPT by default),
+and ``engine_options``, passed to the solver as they are:
 
-This user guide only shows the main execution path. For the complete list of parameters, modes, solver options and default values, see the OPF API reference.
+.. code-block:: python
+
+    parameters = opf.SolveParameters(engine=opf.SolverType.KNITRO, engine_options={'feastol': 1e-3})
+    result = opf.run(network, opf.catalog.redispatching(), parameters)
+
+
+Settings
+--------
+
+:class:`Settings` sets how the framework acts:
+
+- ``write_back``: when the solution is written back to the network. With ``WriteBack.ON_SUCCESS``, the default, it is
+  written when the solve converges. With ``WriteBack.NEVER``, the network is left unchanged;
+- ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
+  the problem sets them. (0.8, 1.1) by default.
+
+The settings passed to :func:`run` apply to that run only. Without them, the run uses the global settings,
+``opf.settings``. To change the global settings, change their attributes:
+
+.. code-block:: python
+
+    opf.settings.write_back = opf.WriteBack.NEVER
 
 
 Results
 -------
 
-The :func:`run_ac` function returns ``True`` when the calculation converges and ``False`` otherwise.
+:func:`run` returns an :class:`OpfResult`:
 
-When the calculation converges, solved values are written back to the network object. This includes the computed operating point as well as the solved power flow results of the network. These values can be read from the usual network dataframes.
+- ``converged``: ``True`` when the solver ends with an optimal or locally solved status;
+- ``status``: the name of the solver termination status, for instance ``LOCALLY_SOLVED`` or ``LOCALLY_INFEASIBLE``;
+- ``objective``: the value of the objective at the end of the solve;
+- ``problem``, ``parameters``, ``settings``: the copies used for the run.
+
+When the solution is written back, the computed operating point and the power flow results are stored in the
+network, and can be read from the usual network dataframes.
+
+
+Previous entry point
+--------------------
+
+:func:`run_ac` remains available. It runs the ready-made problem of the chosen mode (``LOADFLOW``, ``REDISPATCHING``
+or ``ACDC``) with :class:`OptimalPowerFlowParameters`, always writes the solution back on success, ignores the global
+settings, and returns ``True`` when the calculation converges:
+
+.. code-block:: python
+
+    parameters = opf.OptimalPowerFlowParameters(
+        mode=opf.OptimalPowerFlowMode.LOADFLOW,
+        solver_type=opf.SolverType.IPOPT,
+    )
+
+    success = opf.run_ac(network, parameters)
 
 
 AC/DC model overview
