@@ -394,6 +394,7 @@ public final class PerUnitUtil {
             case VOLTAGE, VOLTAGE_PER_REACTIVE_POWER -> perUnitV(context, value, terminal);
             case REACTIVE_POWER -> perUnitPQ(context, value);
             case REACTIVE_POWER_PER_ACTIVE_POWER -> value;
+            case null -> value;
         };
     }
 
@@ -403,6 +404,7 @@ public final class PerUnitUtil {
             case VOLTAGE, VOLTAGE_PER_REACTIVE_POWER -> unPerUnitV(context, value, terminal);
             case REACTIVE_POWER -> unPerUnitPQ(context, value);
             case REACTIVE_POWER_PER_ACTIVE_POWER -> value;
+            case null -> value;
         };
     }
 }
