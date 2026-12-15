@@ -11,7 +11,7 @@ from typing import (
     Union,
     Any
 )
-from warnings import deprecated
+from warnings import warn
 
 from pandas import DataFrame
 
@@ -274,7 +274,6 @@ class Crac:
         series = _pypowsybl.get_voltage_cnecs(self._handle)
         return create_data_frame_from_series_array(series)
 
-    @deprecated
     def get_thresholds(self) -> DataFrame:
         """
         Get the thresholds of the CNECs defined in the CRAC in a DataFrame.
@@ -295,6 +294,7 @@ class Crac:
         Deprecation warning:
             Since `v1.18.0`, rely on lower_bound* and upper_bound* for get_*_cnecs()
         """
+        warn("Since `v1.18.0`, rely on lower_bound* and upper_bound* columns in get_*_cnecs() dataframes", DeprecationWarning)
         series = _pypowsybl.get_thresholds(self._handle)
         return create_data_frame_from_series_array(series)
 
