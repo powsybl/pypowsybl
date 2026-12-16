@@ -18,17 +18,21 @@ _CONTROL_TARGETS = [Target(family, quantity)
                                    ElementType.VOLTAGE_SOURCE_CONVERTER)
                     for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)]
 
+# Each predefined problem reproduces exactly the objective and the limits of a mode of the legacy entry point run_ac,
+# which the documentation no longer presents: loadflow() is the LOADFLOW mode, redispatching() the REDISPATCHING mode
+# and acdc() the ACDC mode.
+
 
 def loadflow() -> OpfProblem:
     """Problem that keeps every control as close as possible to its setpoint, with a quadratic penalty on the
-    deviation. It reproduces the ``LOADFLOW`` mode of ``run_ac``."""
+    deviation."""
     return OpfProblem(controls={target: Penalized(quadratic=1.0) for target in _CONTROL_TARGETS})
 
 
 def redispatching() -> OpfProblem:
     """Problem that enforces the permanent current limits of lines, at the lowest deviation of the active power and
     voltage of generators and VSC converter stations from their setpoints. The controls of batteries and voltage
-    source converters are free. It reproduces the ``REDISPATCHING`` mode of ``run_ac``."""
+    source converters are free."""
     controls: dict[Target, ControlTreatment] = {target: Variable() for target in _CONTROL_TARGETS}
     for family in (ElementType.GENERATOR, ElementType.VSC_CONVERTER_STATION):
         controls[Target(family, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
@@ -38,7 +42,6 @@ def redispatching() -> OpfProblem:
 
 
 def acdc() -> OpfProblem:
-    """Problem that minimizes the losses of the DC system, all controls free. It reproduces the ``ACDC`` mode of
-    ``run_ac``."""
+    """Problem that minimizes the losses of the DC system, all controls free."""
     return OpfProblem(cost_function=MinimizeDcLossesFunction(),
                       controls={target: Variable() for target in _CONTROL_TARGETS})

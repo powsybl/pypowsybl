@@ -4,8 +4,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import math
 from dataclasses import dataclass, replace
 from enum import Enum
+from numbers import Real
 from typing import Any, Optional
 
 
@@ -23,9 +25,25 @@ class Settings:
         write_back: When the solution is written back to the network.
         default_voltage_bounds: Voltage bounds (min, max) in per unit for buses whose voltage level has none,
             unless the problem sets them.
+
+    Raises:
+        TypeError: if write_back is not a WriteBack member, or if default_voltage_bounds is not a pair.
+        ValueError: if a bound of default_voltage_bounds is not finite.
     """
     write_back: WriteBack = WriteBack.ON_SUCCESS
     default_voltage_bounds: tuple[float, float] = (0.8, 1.1)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.write_back, WriteBack):
+            raise TypeError(f"write_back must be a WriteBack member, got {self.write_back!r}")
+        bounds = self.default_voltage_bounds
+        if not (isinstance(bounds, (tuple, list)) and len(bounds) == 2
+                and all(isinstance(bound, Real) and not isinstance(bound, bool) for bound in bounds)):
+            raise TypeError(f"default_voltage_bounds must be a tuple or a list of two numbers (min, max), got {bounds!r}")
+        if not all(math.isfinite(bound) for bound in bounds):
+            raise ValueError(f"default_voltage_bounds must be finite, got {bounds!r}")
+        # A tuple keeps the settings immutable and hashable. The dataclass is frozen, hence object.__setattr__.
+        object.__setattr__(self, 'default_voltage_bounds', tuple(bounds))
 
 
 # Global settings, used by runs that are given no settings.
@@ -53,8 +71,11 @@ def set_settings(settings: Optional[Settings] = None, **changes: Any) -> None:
         changes: Values to change in the current global settings, named as the attributes of Settings.
 
     Raises:
-        TypeError: if settings is not a Settings instance, if a keyword is not an attribute of Settings, or if the
-            call passes both settings and keywords, or neither.
+        TypeError: if settings is not a Settings instance, if a keyword is not an attribute of Settings or has a
+            value of the wrong type, or if the call passes both settings and keywords, or neither.
+        ValueError: if a keyword gives a non-finite voltage bound.
+
+    On error, the global settings are left unchanged.
     """
     global _global_settings  # pylint: disable=global-statement
     if settings is not None and changes:

@@ -618,18 +618,18 @@ def test_disconnected_dc_ground_no_longer_pins_voltage():
     """A disconnected DcGround no longer anchors its node's absolute voltage to 0. The validator
     already rejects a component left with no connected ground at all,
     so this patches it out to isolate the constraint-level behaviour it would otherwise mask."""
-    import pypowsybl.opf.impl.solve as opf_impl
+    import pypowsybl.opf.impl.solve as opf_solve
     network = _build_two_converter_dc_network(convA_mode="V_DC", convB_mode="P_PCC")
     opf.run_ac(network)
     assert network.get_dc_nodes().loc['dnAn', 'v'] == pytest.approx(0.0, abs=ATOL_KV)
 
     network.update_dc_grounds(id='dg', connected=False)
-    original_validate = opf_impl.validate_acdc_network
-    opf_impl.validate_acdc_network = lambda n: None
+    original_validate = opf_solve.validate_acdc_network
+    opf_solve.validate_acdc_network = lambda n: None
     try:
         assert opf.run_ac(network)
     finally:
-        opf_impl.validate_acdc_network = original_validate
+        opf_solve.validate_acdc_network = original_validate
     assert network.get_dc_nodes().loc['dnAn', 'v'] != pytest.approx(0.0, abs=ATOL_KV)
 
 

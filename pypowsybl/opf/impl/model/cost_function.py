@@ -21,6 +21,11 @@ class CostFunction(ABC):
     Subclasses implement :meth:`create`. Its arguments, the network data cache and the optimization variables, are
     internal classes: their interface may change without notice.
 
+    A run works on a deep copy of the problem, cost function included, so an instance must support
+    ``copy.deepcopy``. The run calls :meth:`create` on the copy: state stored during the call is found on
+    ``result.problem.cost_function``, not on the instance passed. Avoid holding large objects, such as a
+    ``Network``, which would be copied at each run; read what is needed from them when building the instance.
+
     Args:
         name: Name shown in the logs. Defaults to the name of the class.
     """

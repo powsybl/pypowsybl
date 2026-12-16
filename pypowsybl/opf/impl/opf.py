@@ -64,7 +64,7 @@ def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
 
 
 # run_ac, OptimalPowerFlowParameters and OptimalPowerFlowMode are the legacy entry point. They are deliberately left
-# undocumented.
+# out of the reference documentation and the user guide.
 def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = None) -> bool:
     """Run AC optimal power flow on the provided network.
 

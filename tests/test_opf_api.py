@@ -93,6 +93,30 @@ def test_problem_with_user_cost_function_converges():
     assert result.converged
 
 
+class RecordingCostFunction(MinimizeTotalGeneration):
+    def __init__(self) -> None:
+        super().__init__()
+        self.created = False
+
+    def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
+        self.created = True
+        return super().create(network_cache, variable_context)
+
+
+def test_run_uses_a_copy_of_the_cost_function():
+    """The run builds the objective from a copy of the cost function, returned with the result: the instance passed
+    is left untouched."""
+    cost_function = RecordingCostFunction()
+    problem = catalog.loadflow()
+    problem.cost_function = cost_function
+
+    result = pp.opf.run(pp.network.create_ieee14(), problem)
+
+    copied = result.problem.cost_function
+    assert not cost_function.created
+    assert isinstance(copied, RecordingCostFunction) and copied is not cost_function and copied.created
+
+
 def test_infeasible_problem_does_not_converge_and_reports_the_solver_status():
     problem = catalog.loadflow()
     problem.limits.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
