@@ -70,15 +70,6 @@ public class RaoContext {
         return Rao.find("OpenRAO").run(inputBuilder.build(), parameters);
     }
 
-    /**
-     * @deprecated since 1.18.0, use {@link #run(Network, RaoParameters)} instead since {@code "OpenRAO"}
-     * is now the only RAO entry point and provider.
-     */
-    @Deprecated(since = "1.18.0")
-    public RaoResult run(Network network, RaoParameters parameters, String raoProvider) {
-        return run(network, parameters);
-    }
-
     public static RaoResult runMarmot(List<OffsetDateTime> timestamps, List<Network> networks, List<Crac> cracs, RaoParameters parameters, TimeCoupledConstraints timeCoupledConstraints) {
         Map<OffsetDateTime, RaoInput> inputs = new HashMap<>();
         for (int i = 0; i < timestamps.size(); ++i) {

@@ -484,11 +484,10 @@ def run_rao_12_node_with_curative():
 def test_deprecated_rao_provider():
     network =  pp.network.load(DATA_DIR.joinpath("rao/12_node_network.uct"))
     rao_runner = pp.rao.create_rao()
+    crac = Crac.from_file_source(network, DATA_DIR.joinpath("rao/N-1_case_crac_curative.json"))
+    parameters = RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters_with_curative.json"))
     with pytest.warns(DeprecationWarning, match=re.escape("Since v1.18.0, rao_provider is deprecated and OpenRAO is now the only provider.")):
-        rao_runner.run(Crac.from_file_source(network, DATA_DIR.joinpath("rao/N-1_case_crac_curative.json")),
-                       network,
-                       parameters=RaoParameters.from_file_source(DATA_DIR.joinpath("rao/rao_parameters_with_curative.json")),
-                       rao_provider="SearchTreeRAO")
+        rao_runner.run(crac, network, parameters=parameters, rao_provider="SearchTreeRAO")
 
 def parameters_round_trip():
     # Load from file
