@@ -4,8 +4,9 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
+from typing import Any, Optional
 
 
 class WriteBack(Enum):
@@ -14,7 +15,7 @@ class WriteBack(Enum):
     NEVER = "NEVER"
 
 
-@dataclass
+@dataclass(frozen=True)
 class Settings:
     """How the framework acts, and fallbacks for missing network data.
 
@@ -28,4 +29,41 @@ class Settings:
 
 
 # Global settings, used by runs that are given no settings.
-settings = Settings()
+_global_settings = Settings()
+
+
+def get_settings() -> Settings:
+    """Return the global settings, used by runs that are given no settings."""
+    return _global_settings
+
+
+def set_settings(settings: Optional[Settings] = None, **changes: Any) -> None:
+    """Set the global settings, used by runs that are given no settings.
+
+    Either replace them all with a Settings instance, or change only the values named as keywords, starting from the
+    current global settings:
+
+    - ``set_settings(Settings(write_back=WriteBack.NEVER))``: every other value is back to its default;
+    - ``set_settings(write_back=WriteBack.NEVER)``: every other value is kept.
+
+    To restore the default values, call ``set_settings(Settings())``.
+
+    Args:
+        settings: The new global settings.
+        changes: Values to change in the current global settings, named as the attributes of Settings.
+
+    Raises:
+        TypeError: if settings is not a Settings instance, if a keyword is not an attribute of Settings, or if the
+            call passes both settings and keywords, or neither.
+    """
+    global _global_settings  # pylint: disable=global-statement
+    if settings is not None and changes:
+        raise TypeError("Pass either a Settings instance or keywords, not both")
+    if settings is None and not changes:
+        raise TypeError("Pass a Settings instance or keywords; to restore the defaults, pass Settings()")
+    if settings is None:
+        _global_settings = replace(_global_settings, **changes)
+        return
+    if not isinstance(settings, Settings):
+        raise TypeError(f"Expected a Settings instance, got {settings!r}")
+    _global_settings = settings

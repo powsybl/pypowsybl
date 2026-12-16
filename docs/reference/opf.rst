@@ -97,10 +97,14 @@ Settings
 
     WriteBack
 
-.. data:: settings
+Global settings, used by :func:`run` when no settings are passed:
 
-   Global :class:`Settings`, used by :func:`run` when no settings are passed. Change its attributes to change them,
-   for instance ``pypowsybl.opf.settings.write_back = WriteBack.NEVER``.
+.. autosummary::
+   :toctree: api/
+   :nosignatures:
+
+    get_settings
+    set_settings
 
 Results
 -------

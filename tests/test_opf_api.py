@@ -4,7 +4,6 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-import dataclasses
 import platform
 
 import pandas as pd
@@ -29,9 +28,7 @@ INFEASIBLE_VOLTAGE_BOUNDS = (1.5, 1.5)
 def reset_global_settings():
     """Restore the global settings after each test, so that a test changing them does not leak into others."""
     yield
-    default = Settings()
-    for settings_field in dataclasses.fields(Settings):
-        setattr(pp.opf.settings, settings_field.name, getattr(default, settings_field.name))
+    pp.opf.set_settings(Settings())
 
 
 GEN_P = Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)
@@ -124,11 +121,48 @@ def test_voltage_bounds_of_the_problem_prevail_over_the_settings():
 
 
 def test_global_settings_are_used_when_none_are_passed():
-    pp.opf.settings.default_voltage_bounds = INFEASIBLE_VOLTAGE_BOUNDS
+    pp.opf.set_settings(Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
 
     result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow())
 
     assert not result.converged
+
+
+def test_global_settings_can_be_read_back():
+    settings = Settings(write_back=WriteBack.NEVER)
+
+    pp.opf.set_settings(settings)
+
+    assert pp.opf.get_settings() == settings
+
+
+def test_setting_global_settings_of_another_type_is_rejected():
+    with pytest.raises(TypeError, match='Settings'):
+        pp.opf.set_settings(WriteBack.NEVER)
+
+
+def test_keywords_change_only_the_global_settings_they_name():
+    pp.opf.set_settings(Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+
+    pp.opf.set_settings(write_back=WriteBack.NEVER)
+
+    assert pp.opf.get_settings() == Settings(write_back=WriteBack.NEVER,
+                                             default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS)
+
+
+def test_unknown_keyword_is_rejected():
+    with pytest.raises(TypeError, match='write_bakc'):
+        pp.opf.set_settings(write_bakc=WriteBack.NEVER)
+
+
+def test_settings_and_keywords_together_are_rejected():
+    with pytest.raises(TypeError):
+        pp.opf.set_settings(Settings(), write_back=WriteBack.NEVER)
+
+
+def test_set_settings_without_arguments_is_rejected():
+    with pytest.raises(TypeError):
+        pp.opf.set_settings()
 
 
 def test_run_does_not_change_the_problem_passed():
@@ -197,7 +231,7 @@ def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
 
 
 def test_global_settings_do_not_change_the_legacy_entry_point():
-    pp.opf.settings.write_back = WriteBack.NEVER
+    pp.opf.set_settings(Settings(write_back=WriteBack.NEVER))
     network = pp.network.create_ieee14()
     buses_before = network.get_buses()
 

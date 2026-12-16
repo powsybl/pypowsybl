@@ -8,10 +8,9 @@ import copy
 from typing import Optional
 
 from pypowsybl.network import Network
-from pypowsybl.opf.impl import settings as settings_module
 from pypowsybl.opf.impl.problem import OpfProblem
 from pypowsybl.opf.impl.result import OpfResult
-from pypowsybl.opf.impl.settings import Settings
+from pypowsybl.opf.impl.settings import Settings, get_settings
 from pypowsybl.opf.impl.solve import is_converged, solve
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.translator import translate
@@ -23,7 +22,7 @@ def run(network: Network,
         settings: Optional[Settings] = None) -> OpfResult:
     """Run an optimal power flow on the provided network.
 
-    The run works on copies of the problem, the parameters and the settings, taken when it starts.
+    The run works on copies of the problem and the parameters, taken when it starts. Settings are immutable.
 
     Args:
         network: The network on which to solve the optimal power flow.
@@ -36,7 +35,7 @@ def run(network: Network,
     """
     problem = copy.deepcopy(problem)
     parameters = copy.deepcopy(parameters) if parameters is not None else SolveParameters()
-    settings = copy.deepcopy(settings if settings is not None else settings_module.settings)
+    settings = settings if settings is not None else get_settings()
     if problem.limits.default_voltage_bounds is None:
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
 

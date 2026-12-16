@@ -21,7 +21,7 @@ class OpfResult:
         objective: Value of the objective at the end of the solve.
         problem: Copy of the problem used for the run.
         parameters: Copy of the solve parameters used for the run.
-        settings: Copy of the settings used for the run.
+        settings: Settings used for the run.
     """
     converged: bool
     status: str
