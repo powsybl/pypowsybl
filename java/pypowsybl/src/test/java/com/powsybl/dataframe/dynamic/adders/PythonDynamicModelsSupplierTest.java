@@ -13,7 +13,9 @@ import com.powsybl.commons.test.TestUtil;
 import com.powsybl.dataframe.update.DefaultUpdatingDataframe;
 import com.powsybl.dataframe.update.TestStringSeries;
 import com.powsybl.dynamicsimulation.DynamicModel;
+import com.powsybl.dynamicsimulation.DynamicSimulationParameters;
 import com.powsybl.dynawo.DynawoSimulationContext;
+import com.powsybl.dynawo.DynawoSimulationParameters;
 import com.powsybl.dynawo.commons.PowsyblDynawoReportResourceBundle;
 import com.powsybl.dynawo.models.BlackBoxModel;
 import com.powsybl.dynawo.models.generators.BaseGeneratorBuilder;
@@ -84,6 +86,8 @@ class PythonDynamicModelsSupplierTest {
 
         DynawoSimulationContext context = new DynawoSimulationContext
                 .Builder(network, models.stream().map(BlackBoxModel.class::cast).toList())
+                .dynamicSimulationParameters(new DynamicSimulationParameters())
+                .dynawoParameters(new DynawoSimulationParameters())
                 .reportNode(reportNode)
                 .build();
         // priority to dataframe models on duplicate id
