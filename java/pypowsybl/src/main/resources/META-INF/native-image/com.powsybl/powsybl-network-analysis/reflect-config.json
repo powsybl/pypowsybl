@@ -32,7 +32,7 @@
     "queryAllDeclaredMethods":true
   },
   {
-    "name":"com.powsybl.openloadflow.network.SlackBusSelectionMode",
+    "name":"com.powsybl.na.network.SlackBusSelectionMode",
     "allDeclaredFields":true,
     "queryAllDeclaredMethods":true
   },

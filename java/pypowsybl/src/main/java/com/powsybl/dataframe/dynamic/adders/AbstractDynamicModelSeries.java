@@ -7,6 +7,7 @@
  */
 package com.powsybl.dataframe.dynamic.adders;
 
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.report.ReportNode;
 import com.powsybl.dataframe.dynamic.PersistentStringSeries;
 import com.powsybl.dataframe.update.StringSeries;
@@ -29,13 +30,17 @@ public abstract class AbstractDynamicModelSeries<T extends ModelBuilder<DynamicM
 
     protected AbstractDynamicModelSeries(UpdatingDataframe dataframe) {
         this.parameterSetIds = PersistentStringSeries.copyOf(dataframe, PARAMETER_SET_ID);
-        this.modelsNames = PersistentStringSeries.copyOf(dataframe, MODEL_NAME);
+        this.modelsNames = PersistentStringSeries.copyOf(dataframe, MODEL_NAME, true);
     }
 
     @Override
     public BiFunction<Network, ReportNode, DynamicModel> getModelSupplier(int row) {
+        String modelName = modelsNames.get(row);
+        if (modelName.isEmpty()) {
+            throw new PowsyblException(String.format("Model name row in %s is missing.", row));
+        }
         return (network, reportNode) -> {
-            T builder = getBuilder(network, reportNode, row);
+            T builder = createBuilder(network, modelName, reportNode);
             if (builder == null) {
                 return null;
             }
@@ -45,14 +50,6 @@ public abstract class AbstractDynamicModelSeries<T extends ModelBuilder<DynamicM
     }
 
     protected abstract void applyOnBuilder(int row, T builder);
-
-    protected T getBuilder(Network network, ReportNode reportNode, int row) {
-        String modelName = modelsNames != null ? modelsNames.get(row) : null;
-        return modelName == null || modelName.isEmpty() ? createBuilder(network, reportNode)
-                : createBuilder(network, modelName, reportNode);
-    }
-
-    protected abstract T createBuilder(Network network, ReportNode reportNode);
 
     protected abstract T createBuilder(Network network, String modelName, ReportNode reportNode);
 }
