@@ -34,7 +34,7 @@ from pypowsybl.network import Network
 from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
 from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, predefined_problems
 from pypowsybl.opf.impl.run import run
-from test_opf_acdc_reference_cases import create_back_to_back_dc_network
+from opf_networks import create_ac_dc_bipolar_with_voltage_regulator_on
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -82,13 +82,6 @@ def create_ieee14_sensitive_to_parameters() -> Network:
     return network
 
 
-def create_ac_dc_bipolar_with_voltage_regulator_on() -> Network:
-    network = pp.network.create_ac_dc_bipolar_network()
-    network.update_voltage_source_converters(id='conv23', target_v_ac=400.0)
-    network.update_voltage_source_converters(id='conv23', voltage_regulator_on=True)
-    return network
-
-
 def custom_redispatching_parameters() -> OptimalPowerFlowParameters:
     return OptimalPowerFlowParameters(mode=OptimalPowerFlowMode.REDISPATCHING,
                                       reactive_bounds_reduction=0.2,
@@ -130,7 +123,7 @@ CASES = [
     Case('redispatching_ieee14_current_limit', create_ieee14_with_current_limit, *REDISPATCHING),
     Case('redispatching_metrix_six_buses', pp.network.create_metrix_tutorial_six_buses_network, *REDISPATCHING),
     Case('acdc_ac_dc_bipolar', pp.network.create_ac_dc_bipolar_network, *ACDC),
-    Case('acdc_back_to_back', create_back_to_back_dc_network, *ACDC),
+    Case('acdc_back_to_back', pp.network.create_ac_dc_back_to_back_network, *ACDC),
     Case('parameters_ieee14', create_ieee14_sensitive_to_parameters, *CUSTOM_REDISPATCHING),
 ]
 
