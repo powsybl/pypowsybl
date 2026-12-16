@@ -13,6 +13,7 @@ import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
 import com.powsybl.iidm.network.*;
+import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.openloadflow.sensi.AcSensitivityAnalysis;
 import com.powsybl.openloadflow.sensi.OpenSensitivityAnalysisProvider;
 import com.powsybl.python.commons.CommonObjects;
@@ -278,8 +279,19 @@ class SensitivityAnalysisContext extends ContingencyContainerImpl {
             }
 
             @Override
-            public void writeStateStatus(int i, int strategy, SensitivityAnalysisResult.Status status) {
+            public void writeStateStatus(int i, int strategy, int connectedComponent, int synchronousComponent,
+                                         LoadFlowResult.ComponentResult.Status status, String statusText) {
                 // nothing to do
+            }
+
+            @Override
+            public void computationComplete() {
+                // nothing to do
+            }
+
+            @Override
+            public boolean isComputationComplete() {
+                return false;
             }
         };
 

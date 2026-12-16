@@ -13,6 +13,8 @@ import com.powsybl.dataframe.update.UpdatingDataframe;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.powsybl.dataframe.network.adders.SeriesUtils.getRequiredStrings;
+
 /**
  * @author Laurent Issertial {@literal <laurent.issertial at rte-france.com>}
  */
@@ -21,9 +23,18 @@ public final class PersistentStringSeries implements StringSeries {
     private final List<String> values;
 
     public static PersistentStringSeries copyOf(UpdatingDataframe dataframe, String columnName) {
-        StringSeries series = dataframe.getStrings(columnName);
-        if (series == null) {
-            return null;
+        return copyOf(dataframe, columnName, false);
+    }
+
+    public static PersistentStringSeries copyOf(UpdatingDataframe dataframe, String columnName, boolean isRequired) {
+        StringSeries series;
+        if (isRequired) {
+            series = getRequiredStrings(dataframe, columnName);
+        } else {
+            series = dataframe.getStrings(columnName);
+            if (series == null) {
+                return null;
+            }
         }
         int rowCount = dataframe.getRowCount();
         List<String> values = new ArrayList<>(rowCount);
