@@ -51,6 +51,7 @@ Single-line diagrams can be customized through SldParameters:
 - reactive_power_unit: display unit of reactive power (default value "")
 - current_unit: display unit of current (default value "")
 - display_current_feeder_info: if true, display current feeder value (default value False)
+- three_windings_transformer_feeder_info_mode: controls where feeder information is displayed for three-winding transformers (default value ``ONLY_OUTSIDE_VOLTAGE_LEVEL``). Available modes are ``ONLY_INSIDE_VOLTAGE_LEVEL``, ``ONLY_OUTSIDE_VOLTAGE_LEVEL`` and ``FULL_3WT``.
 
 
 Let's see some examples down below:

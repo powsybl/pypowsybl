@@ -1720,6 +1720,7 @@ SldParameters::SldParameters(sld_parameters* src) {
     active_power_unit =  toString(src->active_power_unit);
     reactive_power_unit =  toString(src->reactive_power_unit);
     current_unit =  toString(src->current_unit);
+    three_windings_transformer_feeder_info_mode = static_cast<ThreeWindingsTransformerFeederInfoMode>(src->three_windings_transformer_feeder_info_mode);
 }
 
 NadParameters::NadParameters(nad_parameters* src) {
@@ -1758,6 +1759,7 @@ void SldParameters::sld_to_c_struct(sld_parameters& res) const {
     res.active_power_unit = copyStringToCharPtr(active_power_unit);
     res.reactive_power_unit = copyStringToCharPtr(reactive_power_unit);
     res.current_unit = copyStringToCharPtr(current_unit);
+    res.three_windings_transformer_feeder_info_mode = (int) three_windings_transformer_feeder_info_mode;
 }
 
 void NadParameters::nad_to_c_struct(nad_parameters& res) const {

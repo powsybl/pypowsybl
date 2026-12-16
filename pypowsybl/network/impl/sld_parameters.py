@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 import pypowsybl._pypowsybl as _pp
+from pypowsybl._pypowsybl import ThreeWindingsTransformerFeederInfoMode
 
 
 class SldParameters:
@@ -14,7 +15,8 @@ class SldParameters:
     def __init__(self, use_name: bool = False, center_name: bool = False, diagonal_label: bool = False,
                  nodes_infos: bool = False, tooltip_enabled: bool = False, topological_coloring: bool = True,
                  component_library: str = 'Convergence', display_current_feeder_info: bool = False,
-                 active_power_unit: str = "", reactive_power_unit: str = "", current_unit: str = ""):
+                 active_power_unit: str = "", reactive_power_unit: str = "", current_unit: str = "",
+                 three_windings_transformer_feeder_info_mode: ThreeWindingsTransformerFeederInfoMode = ThreeWindingsTransformerFeederInfoMode.ONLY_OUTSIDE_VOLTAGE_LEVEL):
         self._use_name = use_name
         self._center_name = center_name
         self._diagonal_label = diagonal_label
@@ -26,6 +28,7 @@ class SldParameters:
         self._active_power_unit = active_power_unit
         self._reactive_power_unit = reactive_power_unit
         self._current_unit = current_unit
+        self._three_windings_transformer_feeder_info_mode = three_windings_transformer_feeder_info_mode
 
     @property
     def use_name(self) -> bool:
@@ -82,6 +85,11 @@ class SldParameters:
         """unit of current"""
         return self._current_unit
 
+    @property
+    def three_windings_transformer_feeder_info_mode(self) -> ThreeWindingsTransformerFeederInfoMode:
+        """Mode for displaying feeder info on three-windings transformers branches."""
+        return self._three_windings_transformer_feeder_info_mode
+
     def _to_c_parameters(self) -> _pp.SldParameters:
         c_parameters = _pp.SldParameters()
         c_parameters.use_name = self._use_name
@@ -95,4 +103,5 @@ class SldParameters:
         c_parameters.active_power_unit = self._active_power_unit
         c_parameters.reactive_power_unit = self._reactive_power_unit
         c_parameters.current_unit = self._current_unit
+        c_parameters.three_windings_transformer_feeder_info_mode = self._three_windings_transformer_feeder_info_mode
         return c_parameters
