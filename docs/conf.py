@@ -127,11 +127,12 @@ autodoc_typehints = 'description'
 
 todo_include_todos = True
 
-# Links to external documentations : python 3, pandas, powsybl-core
+# Links to external documentations : python 3, pandas, powsybl-core, powsybl-dynawo
 intersphinx_mapping = {
     'python': ('https://docs.python.org/3', None),
     'pandas': ('https://pandas.pydata.org/docs', None),
     'powsybl-core': ("https://powsybl.readthedocs.io/projects/powsybl-core/en/latest/", None),
+    'powsybl-dynawo': ("https://powsybl.readthedocs.io/projects/powsybl-dynawo/en/latest/", None),
 }
 intersphinx_disabled_reftypes = ["*"]
 
