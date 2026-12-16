@@ -50,8 +50,8 @@ Create a network, choose a problem, and run it:
 
     result = opf.run(network, problem, parameters, settings)
 
-It works on copies of the problem, the parameters and the settings, taken when it starts: changing them afterwards
-does not affect the run nor its result.
+It works on copies of the problem and the parameters, taken when it starts: changing them afterwards does not affect
+the run nor its result. Settings are immutable.
 
 
 Predefined problems
@@ -190,12 +190,17 @@ Settings
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
   the problem sets them. (0.8, 1.1) by default.
 
-The settings passed to :func:`run` apply to that run only. Without them, the run uses the global settings,
-``opf.settings``. To change the global settings, change their attributes:
+Settings are immutable. The settings passed to :func:`run` apply to that run only. Without them, the run uses the
+global settings, read with :func:`get_settings` and set with :func:`set_settings`. Keywords change only the values
+they name, starting from the current global settings; a :class:`Settings` instance replaces them all:
 
 .. code-block:: python
 
-    opf.settings.write_back = opf.WriteBack.NEVER
+    opf.set_settings(write_back=opf.WriteBack.NEVER)  # other values kept
+
+    opf.set_settings(opf.Settings(write_back=opf.WriteBack.NEVER))  # other values back to their defaults
+
+    opf.set_settings(opf.Settings())  # all values back to their defaults
 
 
 Results
@@ -206,7 +211,7 @@ Results
 - ``converged``: ``True`` when the solver ends with an optimal or locally solved status;
 - ``status``: the name of the solver termination status, for instance ``LOCALLY_SOLVED`` or ``LOCALLY_INFEASIBLE``;
 - ``objective``: the value of the objective at the end of the solve;
-- ``problem``, ``parameters``, ``settings``: the copies used for the run.
+- ``problem``, ``parameters``, ``settings``: the problem, parameters and settings used for the run.
 
 When the solution is written back, the computed operating point and the power flow results are stored in the
 network, and can be read from the usual network dataframes.
