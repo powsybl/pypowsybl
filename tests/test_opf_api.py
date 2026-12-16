@@ -164,6 +164,17 @@ def test_control_of_an_unsupported_family_is_rejected():
         pp.opf.run(pp.network.create_ieee14(), problem)
 
 
+@pytest.mark.parametrize('treatment', [Penalized, 1.0, None], ids=['class', 'float', 'none'])
+def test_control_with_an_invalid_treatment_is_rejected(treatment):
+    """A control whose treatment is neither a Penalized nor a Variable instance is rejected, instead of being
+    silently left free."""
+    problem = catalog.loadflow()
+    problem.controls[GEN_P] = treatment
+
+    with pytest.raises(ValueError, match='GENERATOR ACTIVE_POWER'):
+        pp.opf.run(pp.network.create_ieee14(), problem)
+
+
 # Network tables written back by the OPF.
 WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers', 'vsc_converter_stations',
                        'voltage_source_converters', 'dc_nodes', 'dc_lines']

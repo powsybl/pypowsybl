@@ -43,7 +43,7 @@ from pypowsybl.opf.impl.model.model_parameters import ModelParameters
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_bounds import VariableBounds
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.problem import AcDcModel, ControlTreatment, OpfProblem, Penalized
+from pypowsybl.opf.impl.problem import AcDcModel, ControlTreatment, OpfProblem, Penalized, Variable
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.util import ConverterStationRow
@@ -170,8 +170,17 @@ class ProblemCostFunction(CostFunction):
         return cost
 
     def _penalty(self, family: ElementType, quantity: Quantity) -> Optional[Penalized]:
-        treatment = self._controls.get(Target(family, quantity))
-        return treatment if isinstance(treatment, Penalized) else None
+        target = Target(family, quantity)
+        if target not in self._controls:
+            return None
+        match self._controls[target]:
+            case Penalized() as penalty:
+                return penalty
+            case Variable():
+                return None
+            case treatment:
+                raise ValueError(f"The treatment of the control {_describe(target)} must be a Penalized or a "
+                                 f"Variable instance, got {treatment!r}")
 
     def _add_generator_penalties(self, cost: ExprBuilder, network_cache: NetworkCache,
                                  variable_context: VariableContext) -> None:

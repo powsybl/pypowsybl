@@ -156,7 +156,8 @@ the load sign convention, so the generated power is their opposite:
     problem.controls[opf.Target(ElementType.GENERATOR, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
     result = opf.run(network, problem)
 
-A cost function can also override ``priced``, to declare the targets it puts a value on.
+A cost function can also override ``priced``, to declare the targets it puts a value on. It is not used yet: it is
+reserved for checks run before the solve.
 
 
 Solver

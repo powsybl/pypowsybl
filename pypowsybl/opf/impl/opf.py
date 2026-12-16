@@ -15,7 +15,7 @@ from pypowsybl.opf.impl.settings import Settings, WriteBack
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 
 # Settings of the legacy entry points, independent of the global settings.
-LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
+_LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
 
 _PREDEFINED_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
     OptimalPowerFlowMode.LOADFLOW: predefined_problems.loadflow,
@@ -48,7 +48,7 @@ class OptimalPowerFlow:
     def run(self, parameters: OptimalPowerFlowParameters) -> bool:
         solve_parameters = SolveParameters(engine=parameters.solver_type,
                                            engine_options=dict(parameters.solver_options))
-        return run(self._network, _to_problem(parameters), solve_parameters, LEGACY_SETTINGS).converged
+        return run(self._network, _to_problem(parameters), solve_parameters, _LEGACY_SETTINGS).converged
 
 
 def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
@@ -63,6 +63,8 @@ def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
     return problem
 
 
+# run_ac, OptimalPowerFlowParameters and OptimalPowerFlowMode are the legacy entry point. They are deliberately left
+# undocumented.
 def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = None) -> bool:
     """Run AC optimal power flow on the provided network.
 

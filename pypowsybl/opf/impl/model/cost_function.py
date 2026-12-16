@@ -46,7 +46,9 @@ class CostFunction(ABC):
         """
 
     def priced(self) -> Optional[set[Target]]:
-        """Declare what this cost function puts a value on, so that checks run before the solve can rely on it.
+        """Declare what this cost function puts a value on.
+
+        This declaration is reserved for checks run before the solve, which are not yet implemented.
 
         For instance, a cost function that minimizes the active power of generators returns
         ``{Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)}``.

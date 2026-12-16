@@ -22,7 +22,8 @@ class Penalized:
 
     - active power: connected generators and batteries, rectifier VSC converter stations, voltage source
       converters in ``P_PCC`` control mode;
-    - voltage: elements with ``voltage_regulator_on``.
+    - voltage: connected elements with ``voltage_regulator_on``, on the bus they are connected to (AC side for
+      voltage source converters).
     """
     linear: float = 0.0
     quadratic: float = 0.0
