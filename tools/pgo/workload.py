@@ -9,83 +9,108 @@
 """
 Training workload for the profile-guided optimization (PGO) of the pypowsybl native image.
 
-Currently, only CGMES load and loadflow are implemented, the rest of the code paths will not be optimized.
-On CGMES load, a major performance boost can be observed due to heavy branching logic, loadflow is less affected.
+The workload covers the typical uses of pypowsybl, one scenario each (see scenarios.py): grid file
+parsing, network inspection and modification, load flow and security analysis, sensitivity analysis
+and remedial action optimisation. Code that no scenario runs gets no profile and is optimized less.
+Most of the work is done on a node/breaker common grid model of powsybl-core's CGMES test data, read from
+the powsybl-cgmes-conformity jar of the Maven local repository by a prepare step.
 
-The profile is written to default.iprof in the current directory when the native image shutdown hooks
-run, which pypowsybl only does (on exit) when the PYPOWSYBL_RUN_SHUTDOWN_HOOKS environment variable is set.
+Each scenario runs in its own process and working directory, in parallel, and writes its own profile
+(default.iprof, when the native image shutdown hooks run, which pypowsybl only does on exit when the
+PYPOWSYBL_RUN_SHUTDOWN_HOOKS environment variable is set). The profiles are collected in --profiles-dir
+as <scenario>.iprof, native-image accepts them all at once (--pgo=a.iprof,b.iprof).
 """
 import argparse
-import io
 import os
+import shutil
+import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List
+from typing import Optional, Tuple
 
-import pypowsybl as pp
-import pypowsybl.loadflow as lf
-
-DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
-
-CGMES_CASES = [
-    'CGMES_Full.zip',
-    'MicroGridTestConfiguration_T4_BE_BB_Complete_v2.zip',
-]
+PREPARE = 'prepare'
 
 
-def load_cgmes_full(case: str) -> pp.network.Network:
-    return pp.network.load(DATA_DIR / case)
+def _run_in_process(name: str, work_dir: Path) -> None:
+    import pypowsybl as pp  # pylint: disable=import-outside-toplevel
+    import scenarios  # pylint: disable=import-outside-toplevel
+    ctx = scenarios.Context(grids_dir=work_dir / 'grids', work_dir=work_dir / name)
+    print(f'{name}: pypowsybl {pp.__version__} loaded from {pp.__file__}', flush=True)
+    start = time.perf_counter()
+    if name == PREPARE:
+        scenarios.prepare(ctx)
+    else:
+        scenarios.SCENARIOS[name](ctx)
+    print(f'{name}: done in {time.perf_counter() - start:.1f}s', flush=True)
 
 
-def load_cgmes_with_boundary() -> pp.network.Network:
-    # CGMES_Partial.zip has no boundary set, it must be imported together with Boundary.zip
-    buffers = []
-    for name in ('CGMES_Partial.zip', 'Boundary.zip'):
-        with open(DATA_DIR / name, 'rb') as fh:
-            buffers.append(io.BytesIO(fh.read()))
-    return pp.network.load_from_binary_buffers(buffers)
+def _run_subprocess(name: str, work_dir: Path, profiles_dir: Optional[Path]) -> Tuple[str, float, int, Optional[Path]]:
+    """Runs one scenario in its own process and directory, returns (name, duration, exit code, profile)."""
+    scenario_dir = work_dir / name
+    shutil.rmtree(scenario_dir, ignore_errors=True)
+    scenario_dir.mkdir(parents=True)
+    start = time.perf_counter()
+    with open(scenario_dir / 'output.log', 'w', encoding='utf-8') as log:
+        code = subprocess.call([sys.executable, str(Path(__file__).resolve()), '--scenario', name,
+                                '--work-dir', str(work_dir)], cwd=scenario_dir, stdout=log, stderr=subprocess.STDOUT)
+    duration = time.perf_counter() - start
+    profile = scenario_dir / 'default.iprof'
+    if code == 0 and profile.is_file() and profile.stat().st_size > 0 and profiles_dir:
+        target = profiles_dir / f'{name}.iprof'
+        shutil.move(str(profile), target)
+        return name, duration, code, target
+    return name, duration, code, None
 
 
-def run_loadflows(network: pp.network.Network) -> None:
-    ac_params = lf.Parameters(distributed_slack=True)
-    ac_result = lf.run_ac(network, ac_params)
-    assert ac_result, 'AC load flow returned no result'
-    dc_result = lf.run_dc(network)
-    assert dc_result, 'DC load flow returned no result'
-    # touch a few network data frames, they are used right after an import in most workflows
-    network.get_buses()
-    network.get_lines()
-    network.get_generators()
-    network.get_loads()
-
-
-def iteration(extra_cases: List[Path]) -> None:
-    for case in CGMES_CASES:
-        run_loadflows(load_cgmes_full(case))
-    run_loadflows(load_cgmes_with_boundary())
-    for case in extra_cases:
-        run_loadflows(pp.network.load(case))
+def _report(result: Tuple[str, float, int, Optional[Path]], work_dir: Path) -> bool:
+    name, duration, code, profile = result
+    status = 'ok' if code == 0 else f'FAILED (exit code {code})'
+    print(f'  {name:<12} {duration:6.1f}s  {status}' + (f'  -> {profile}' if profile else ''), flush=True)
+    if code != 0:
+        log = (work_dir / name / 'output.log').read_text(encoding='utf-8', errors='replace')
+        print('\n'.join('    | ' + line for line in log.splitlines()[-40:]), file=sys.stderr)
+    return code == 0
 
 
 def main() -> None:
+    import scenarios  # pylint: disable=import-outside-toplevel
+    names = list(scenarios.SCENARIOS)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--iterations', type=int, default=5,
-                        help='Number of times the CGMES import + load flow sequence is run (default: 5)')
-    parser.add_argument('--cases', type=Path, nargs='*', default=[], metavar='FILE',
-                        help='Additional CGMES files (zip or directory) to import and run a load flow on. The bundled '
-                             'test cases are small, real-size grids give a more representative profile.')
+    parser.add_argument('--work-dir', type=Path, default=Path('pgo-workload'),
+                        help='Working directory, one subdirectory per scenario (default: ./pgo-workload)')
+    parser.add_argument('--profiles-dir', type=Path,
+                        help='Where to collect the profiles, as <scenario>.iprof (default: not collected)')
+    # internal: how the workload runs each scenario in its own process
+    parser.add_argument('--scenario', choices=[PREPARE, *names], help=argparse.SUPPRESS)
     args = parser.parse_args()
+    work_dir = args.work_dir.resolve()
+
+    if args.scenario:
+        _run_in_process(args.scenario, work_dir)
+        return
 
     if not os.environ.get('PYPOWSYBL_RUN_SHUTDOWN_HOOKS'):
         print('warning: PYPOWSYBL_RUN_SHUTDOWN_HOOKS is not set, an instrumented build will not write its profile',
               file=sys.stderr)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    profiles_dir = args.profiles_dir.resolve() if args.profiles_dir else None
+    if profiles_dir:
+        profiles_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f'pypowsybl {pp.__version__} loaded from {pp.__file__}')
-    for i in range(args.iterations):
-        start = time.perf_counter()
-        iteration(args.cases)
-        print(f'iteration {i + 1}/{args.iterations} done in {time.perf_counter() - start:.1f}s')
+    start = time.perf_counter()
+    print(f'Running PGO training workload in {work_dir}')
+    ok = _report(_run_subprocess(PREPARE, work_dir, profiles_dir), work_dir)
+    if ok:
+        # all the scenarios at once: there are few of them, and the slowest one sets the duration
+        with ThreadPoolExecutor(max_workers=len(names)) as pool:
+            results = list(pool.map(lambda name: _run_subprocess(name, work_dir, profiles_dir), names))
+        reported = [_report(r, work_dir) for r in results]  # report all the scenarios, not up to the first failure
+        ok = all(reported)
+    print(f'Training workload done in {time.perf_counter() - start:.1f}s')
+    if not ok:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

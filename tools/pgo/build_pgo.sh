@@ -9,18 +9,18 @@
 #
 # Builds a profile-guided optimized (PGO) pypowsybl wheel in three steps:
 #   1. build a PGO instrumented wheel and install it,
-#   2. run the training workload (CGMES import + load flow) to collect a profile,
-#   3. build the final wheel with the collected profile.
+#   2. run the training workload (one process per use case, see workload.py) to collect profiles,
+#   3. build the final wheel with the collected profiles.
 #
 # Requirements: Oracle GraalVM in JAVA_HOME (PGO is not available in GraalVM Community Edition),
 # and a Python environment with the build requirements installed (pip install -r requirements.txt).
 #
-# Usage: tools/pgo/build_pgo.sh [extra args for the workload, e.g. --iterations 10]
+# Usage: tools/pgo/build_pgo.sh
 #
 # Environment variables:
 #   PYTHON            Python interpreter to use (default: python3)
 #   PGO_WORK_DIR      Where intermediate files are written (default: build/pgo)
-#   PGO_PROFILE       Reuse an existing profile and skip steps 1 and 2 (default: none)
+#   PGO_PROFILE       Reuse existing profiles (comma-separated .iprof files) and skip steps 1 and 2 (default: none)
 #   BDIST_WHEEL_ARGS  Extra arguments for "setup.py bdist_wheel" (e.g. --plat-name ...)
 set -euo pipefail
 
@@ -45,7 +45,7 @@ build_wheel() {
 
 mkdir -p "$PGO_WORK_DIR"
 PGO_WORK_DIR="$(cd "$PGO_WORK_DIR" && pwd)"
-PROFILE="${PGO_PROFILE:-$PGO_WORK_DIR/pypowsybl.iprof}"
+PROFILE="${PGO_PROFILE:-}"
 cd "$REPO_DIR"
 
 if [ -z "${PGO_PROFILE:-}" ]; then
@@ -56,21 +56,30 @@ if [ -z "${PGO_PROFILE:-}" ]; then
     "$PYTHON" -m pip install "$PGO_WORK_DIR"/instrumented/*.whl
     "$PYTHON" -m pip install --force-reinstall --no-deps "$PGO_WORK_DIR"/instrumented/*.whl
 
-    echo "==> Step 2/3: running training workload to collect profile in $PROFILE"
-    rm -f "$PROFILE"
-    # The instrumented library writes default.iprof in the working directory when pypowsybl closes. Run from a
-    # dedicated directory, which also ensures the installed (instrumented) package is imported, not the sources.
+    PROFILES_DIR="$PGO_WORK_DIR/profiles"
+    echo "==> Step 2/3: running training workload to collect profiles in $PROFILES_DIR"
+    rm -rf "$PROFILES_DIR"
+    # The instrumented library writes default.iprof in the working directory when pypowsybl closes: the workload
+    # runs each scenario in its own directory, and collects the profiles. Run from a dedicated directory, which
+    # also ensures the installed (instrumented) package is imported, not the sources.
     WORKLOAD_DIR="$PGO_WORK_DIR/workload"
     rm -rf "$WORKLOAD_DIR" && mkdir -p "$WORKLOAD_DIR"
-    (cd "$WORKLOAD_DIR" && PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 "$PYTHON" "$REPO_DIR/tools/pgo/workload.py" "$@")
-    if [ ! -s "$WORKLOAD_DIR/default.iprof" ]; then
-        echo "The training workload did not produce $WORKLOAD_DIR/default.iprof" >&2
-        exit 1
-    fi
-    mv "$WORKLOAD_DIR/default.iprof" "$PROFILE"
+    (cd "$WORKLOAD_DIR" && PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 "$PYTHON" "$REPO_DIR/tools/pgo/workload.py" \
+        --work-dir "$WORKLOAD_DIR" --profiles-dir "$PROFILES_DIR")
     # do not leave the instrumented library installed, later steps install the optimized wheel
     "$PYTHON" -m pip uninstall -y pypowsybl
-    echo "Collected profile: $(du -h "$PROFILE" | cut -f1)"
+    # native-image takes a comma-separated list of profiles
+    # (on Windows, MSYS does not convert the paths of a comma-separated list: convert them here)
+    if command -v cygpath > /dev/null; then
+        PROFILE="$(find "$PROFILES_DIR" -name '*.iprof' -size +0 | sort | xargs -r cygpath -m | paste -sd, -)"
+    else
+        PROFILE="$(find "$PROFILES_DIR" -name '*.iprof' -size +0 | sort | paste -sd, -)"
+    fi
+    if [ -z "$PROFILE" ]; then
+        echo "The training workload did not produce any profile in $PROFILES_DIR" >&2
+        exit 1
+    fi
+    echo "Collected profiles: $(du -ch "$PROFILES_DIR"/*.iprof | tail -1 | cut -f1)"
 else
     echo "==> Steps 1/3 and 2/3 skipped, reusing profile $PROFILE"
 fi
