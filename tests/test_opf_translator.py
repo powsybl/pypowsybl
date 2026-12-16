@@ -109,6 +109,7 @@ def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_networ
         assert_same_polynomial(translation.cost_function.create(network_cache, variable_context),
                                create_legacy_cost().create(network_cache, variable_context))
 
+
 CONTROL_TARGETS = [Target(family, quantity)
                    for family in (ElementType.GENERATOR, ElementType.BATTERY, ElementType.VSC_CONVERTER_STATION,
                                   ElementType.VOLTAGE_SOURCE_CONVERTER)
