@@ -6,13 +6,13 @@
 #
 """Golden master of the OPF solutions, used as a non-regression net during the OPF API refactoring.
 
-Each case runs the OPF, through run_ac and through run() on the matching ready-made problem, then compares the
+Each case runs the OPF, through run_ac and through run() on the matching predefined problem, then compares the
 network state written back (per unit) and the objective value with a recorded file, within absolute tolerances. The
 tolerances are above the solver noise across platforms and well below the effect of a wiring error (missing penalty
 or limit, parameter not passed on, fallback ignored).
 
 The recorded files come from the legacy formulation of each mode, before the refactoring. Regenerating them records
-the current formulation, through run() on the ready-made problems.
+the current formulation, through run() on the predefined problems.
 
 To regenerate the recorded files, from the ``tests`` directory::
 
@@ -32,7 +32,7 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import Network
 from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
-from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
+from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, predefined_problems
 from pypowsybl.opf.impl.run import run
 from test_opf_acdc_reference_cases import create_back_to_back_dc_network
 
@@ -97,7 +97,7 @@ def custom_redispatching_parameters() -> OptimalPowerFlowParameters:
 
 
 def custom_redispatching_problem() -> OpfProblem:
-    problem = catalog.redispatching()
+    problem = predefined_problems.redispatching()
     problem.limits.reactive_bounds_reduction = 0.2
     problem.limits.default_voltage_bounds = (0.9, 1.1)
     problem.model = AcDcModel(twt_split_shunt_admittance=True)
@@ -116,9 +116,9 @@ def _mode(mode: OptimalPowerFlowMode) -> Callable[[], OptimalPowerFlowParameters
     return lambda: OptimalPowerFlowParameters(mode=mode)
 
 
-LOADFLOW = (_mode(OptimalPowerFlowMode.LOADFLOW), catalog.loadflow)
-REDISPATCHING = (_mode(OptimalPowerFlowMode.REDISPATCHING), catalog.redispatching)
-ACDC = (_mode(OptimalPowerFlowMode.ACDC), catalog.acdc)
+LOADFLOW = (_mode(OptimalPowerFlowMode.LOADFLOW), predefined_problems.loadflow)
+REDISPATCHING = (_mode(OptimalPowerFlowMode.REDISPATCHING), predefined_problems.redispatching)
+ACDC = (_mode(OptimalPowerFlowMode.ACDC), predefined_problems.acdc)
 CUSTOM_REDISPATCHING = (custom_redispatching_parameters, custom_redispatching_problem)
 
 CASES = [
@@ -211,7 +211,7 @@ def test_run_ac_reproduces_the_golden_master(case: Case):
 
 
 @pytest.mark.parametrize('case', CASES, ids=[case.name for case in CASES])
-def test_run_on_the_ready_made_problem_reproduces_the_golden_master(case: Case):
+def test_run_on_the_predefined_problem_reproduces_the_golden_master(case: Case):
     expected = json.loads(golden_master_file(case).read_text())
     network = case.create_network()
 

@@ -9,7 +9,7 @@ from typing import Callable, Optional
 
 from pypowsybl.network import Network
 from pypowsybl.opf.impl.parameters import OptimalPowerFlowMode, OptimalPowerFlowParameters
-from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, catalog
+from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, predefined_problems
 from pypowsybl.opf.impl.run import run
 from pypowsybl.opf.impl.settings import Settings, WriteBack
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
@@ -17,10 +17,10 @@ from pypowsybl.opf.impl.solve_parameters import SolveParameters
 # Settings of the legacy entry points, independent of the global settings.
 LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
 
-_READY_MADE_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
-    OptimalPowerFlowMode.LOADFLOW: catalog.loadflow,
-    OptimalPowerFlowMode.REDISPATCHING: catalog.redispatching,
-    OptimalPowerFlowMode.ACDC: catalog.acdc,
+_PREDEFINED_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
+    OptimalPowerFlowMode.LOADFLOW: predefined_problems.loadflow,
+    OptimalPowerFlowMode.REDISPATCHING: predefined_problems.redispatching,
+    OptimalPowerFlowMode.ACDC: predefined_problems.acdc,
 }
 
 
@@ -52,8 +52,8 @@ class OptimalPowerFlow:
 
 
 def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
-    """Ready-made problem of the mode, completed by the legacy parameters."""
-    create_problem = _READY_MADE_PROBLEMS.get(parameters.mode)
+    """Predefined problem of the mode, completed by the legacy parameters."""
+    create_problem = _PREDEFINED_PROBLEMS.get(parameters.mode)
     if create_problem is None:
         raise ValueError(f"Expected a valid OPF mode and got {parameters.mode}")
     problem = create_problem()

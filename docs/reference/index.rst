@@ -16,3 +16,4 @@ of pypowsybl classes and methods.
    dynamic
    shortcircuit
    voltage_initializer
+   opf

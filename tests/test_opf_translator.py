@@ -6,7 +6,7 @@
 #
 """The translator builds exactly the objective of a problem.
 
-For each ready-made problem, the objective is that of the legacy mode it reproduces. The legacy cost functions serve
+For each predefined problem, the objective is that of the legacy mode it reproduces. The legacy cost functions serve
 as oracles, with weights other than 1 where they accept some. Problems without a legacy equivalent are checked by
 linearity: the objective of a problem is the sum of the objectives of its parts.
 
@@ -34,7 +34,7 @@ from pypowsybl.opf.impl.model.model import create_model
 from pypowsybl.opf.impl.model.model_parameters import SolverType
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.problem import OpfProblem, Penalized, catalog
+from pypowsybl.opf.impl.problem import OpfProblem, Penalized, predefined_problems
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.translator import translate
@@ -59,10 +59,10 @@ NETWORKS = [pp.network.create_ieee14,
             create_metrix_six_buses_with_voltage_regulating_station,
             create_ac_dc_bipolar_with_voltage_regulator_on]
 
-READY_MADE_PROBLEMS_AND_LEGACY_COSTS: list[tuple[Callable[[], OpfProblem], Callable[[], CostFunction]]] = [
-    (catalog.loadflow, MinimizeAgainstReferenceCostFunction),
-    (catalog.redispatching, lambda: RedispatchingCostFunction(1.0, 1.0, 1.0)),
-    (catalog.acdc, MinimizeDcLossesFunction),
+PREDEFINED_PROBLEMS_AND_LEGACY_COSTS: list[tuple[Callable[[], OpfProblem], Callable[[], CostFunction]]] = [
+    (predefined_problems.loadflow, MinimizeAgainstReferenceCostFunction),
+    (predefined_problems.redispatching, lambda: RedispatchingCostFunction(1.0, 1.0, 1.0)),
+    (predefined_problems.acdc, MinimizeDcLossesFunction),
 ]
 
 
@@ -95,9 +95,9 @@ def assert_same_polynomial(actual: poi.ExprBuilder, expected: poi.ExprBuilder) -
 
 
 @pytest.mark.parametrize('create_network', NETWORKS, ids=lambda f: f.__name__)
-@pytest.mark.parametrize('create_problem, create_legacy_cost', READY_MADE_PROBLEMS_AND_LEGACY_COSTS,
+@pytest.mark.parametrize('create_problem, create_legacy_cost', PREDEFINED_PROBLEMS_AND_LEGACY_COSTS,
                          ids=['loadflow', 'redispatching', 'acdc'])
-def test_objective_of_a_ready_made_problem_is_the_legacy_objective(create_network, create_problem,
+def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_network, create_problem,
                                                                     create_legacy_cost):
     problem = create_problem()
     problem.limits.default_voltage_bounds = (0.8, 1.1)
@@ -128,7 +128,7 @@ def sum_of(*expressions: poi.ExprBuilder) -> poi.ExprBuilder:
 
 
 def penalized_redispatching(p_linear: float, p_quadratic: float, v_quadratic: float) -> OpfProblem:
-    problem = catalog.redispatching()
+    problem = predefined_problems.redispatching()
     for family in (ElementType.GENERATOR, ElementType.VSC_CONVERTER_STATION):
         problem.controls[Target(family, Quantity.ACTIVE_POWER)] = Penalized(linear=p_linear, quadratic=p_quadratic)
         problem.controls[Target(family, Quantity.VOLTAGE)] = Penalized(quadratic=v_quadratic)
@@ -169,7 +169,7 @@ def test_objective_adds_the_cost_function_to_the_penalties(create_network):
     """A problem with both penalized controls and a cost function minimizes their sum."""
     with NetworkCache(create_network()) as network_cache:
         variable_context = VariableContext.build(network_cache, create_model(SolverType.IPOPT, {}))
-        problem = catalog.loadflow()
+        problem = predefined_problems.loadflow()
         problem.cost_function = MinimizeDcLossesFunction()
 
         assert_same_polynomial(objective(problem, network_cache, variable_context),

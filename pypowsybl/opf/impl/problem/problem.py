@@ -49,8 +49,15 @@ class AcDcModel(NetworkModel):
 class OpfProblem:
     """What an optimal power flow solves: a cost function, control treatments, limits and network equations.
 
-    This class only holds data. Ready-made problems are built by the functions of the ``catalog`` module, e.g.
+    Predefined problems are built by the functions of the ``catalog`` module, e.g.
     ``catalog.loadflow()``; each returns a new instance, which can be changed before running it.
+
+    Attributes:
+        cost_function: What is minimized besides the control penalties, or None.
+        controls: Treatment of each control, ``Penalized`` or ``Variable``, keyed by its target. A control missing
+            from this dictionary is free, as with ``Variable``.
+        limits: Optional limits enforced, and fallbacks for limits the network does not give.
+        model: Network equations solved.
     """
     cost_function: Optional[CostFunction] = None
     controls: dict[Target, ControlTreatment] = field(default_factory=dict)

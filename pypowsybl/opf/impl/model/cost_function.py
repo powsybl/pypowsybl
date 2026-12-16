@@ -16,16 +16,34 @@ from pypowsybl.opf.impl.target import Target
 
 
 class CostFunction(ABC):
+    """What an optimal power flow minimizes, besides the control penalties of the problem.
+
+    Subclasses implement :meth:`create`. Its arguments, the network data cache and the optimization variables, are
+    internal classes: their interface may change without notice.
+
+    Args:
+        name: Name shown in the logs. Defaults to the name of the class.
+    """
+
     def __init__(self, name: Optional[str] = None):
         self._name = name if name is not None else type(self).__name__
 
     @property
     def name(self) -> str:
+        """Name shown in the logs."""
         return self._name
 
     @abstractmethod
     def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
-        pass
+        """Build the expression to minimize.
+
+        Args:
+            network_cache: Network data, in per unit.
+            variable_context: Optimization variables of the network elements.
+
+        Returns:
+            A linear or quadratic pyoptinterface expression.
+        """
 
     def priced(self) -> Optional[set[Target]]:
         """Declare what this cost function puts a value on, so that checks run before the solve can rely on it.
