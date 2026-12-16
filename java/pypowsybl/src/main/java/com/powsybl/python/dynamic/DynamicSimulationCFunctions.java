@@ -85,9 +85,12 @@ public final class DynamicSimulationCFunctions {
     @CEntryPoint(name = "addDynamicModelsFromFile")
     public static void addDynamicModelsFromFile(IsolateThread thread, ObjectHandle dynamicMappingHandle,
             CCharPointer dynamicModelsFile, ExceptionHandlerPointer exceptionHandlerPtr) {
-        doCatch(exceptionHandlerPtr, () -> {
-            PythonDynamicModelsSupplier dynamicModelsSupplier = ObjectHandles.getGlobal().get(dynamicMappingHandle);
-            dynamicModelsSupplier.addDynamicModelsFromFile(Paths.get(CTypeUtil.toString(dynamicModelsFile)));
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                PythonDynamicModelsSupplier dynamicModelsSupplier = ObjectHandles.getGlobal().get(dynamicMappingHandle);
+                dynamicModelsSupplier.addDynamicModelsFromFile(Paths.get(CTypeUtil.toString(dynamicModelsFile)));
+            }
         });
     }
 
