@@ -20,6 +20,8 @@ OPF follows PowSyBl/IIDM conventions for signs and units.
 
 In AC/DC mode, OPF solves a coupled model with AC buses, detailed DC nodes and lines, and voltage source converters (VSCs) linking the AC and DC sides.
 
+For the complete description of the classes and functions, see the :doc:`OPF API reference </reference/opf>`.
+
 
 Running an OPF
 --------------
@@ -52,10 +54,10 @@ It works on copies of the problem, the parameters and the settings, taken when i
 does not affect the run nor its result.
 
 
-Ready-made problems
+Predefined problems
 -------------------
 
-The module ``opf.catalog`` builds ready-made problems. Each call returns a new :class:`OpfProblem`, which can be changed
+The module ``opf.catalog`` builds predefined problems. Each call returns a new :class:`OpfProblem`, which can be changed
 before running it.
 
 .. list-table::
@@ -207,23 +209,6 @@ Results
 
 When the solution is written back, the computed operating point and the power flow results are stored in the
 network, and can be read from the usual network dataframes.
-
-
-Previous entry point
---------------------
-
-:func:`run_ac` remains available. It runs the ready-made problem of the chosen mode (``LOADFLOW``, ``REDISPATCHING``
-or ``ACDC``) with :class:`OptimalPowerFlowParameters`, always writes the solution back on success, ignores the global
-settings, and returns ``True`` when the calculation converges:
-
-.. code-block:: python
-
-    parameters = opf.OptimalPowerFlowParameters(
-        mode=opf.OptimalPowerFlowMode.LOADFLOW,
-        solver_type=opf.SolverType.IPOPT,
-    )
-
-    success = opf.run_ac(network, parameters)
 
 
 AC/DC model overview

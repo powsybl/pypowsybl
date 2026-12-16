@@ -4,9 +4,9 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-from pypowsybl.opf.impl.problem import catalog
+from pypowsybl.opf.impl.problem import predefined_problems
 from pypowsybl.opf.impl.problem.controls import ControlTreatment, Penalized, Variable
 from pypowsybl.opf.impl.problem.problem import AcDcModel, Limits, NetworkModel, OpfProblem
 
-__all__ = ['AcDcModel', 'catalog', 'ControlTreatment', 'Limits', 'NetworkModel', 'OpfProblem', 'Penalized',
+__all__ = ['AcDcModel', 'predefined_problems', 'ControlTreatment', 'Limits', 'NetworkModel', 'OpfProblem', 'Penalized',
            'Variable']

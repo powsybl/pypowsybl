@@ -52,8 +52,8 @@ class MinimizeTotalGeneration(CostFunction):
 
 
 @pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.acdc])
-def test_ready_made_problem_is_a_new_instance(factory):
-    """Each call to a ready-made factory returns an independent instance: mutating one problem does not
+def test_predefined_problem_is_a_new_instance(factory):
+    """Each call to the factory of a predefined problem returns an independent instance: mutating one problem does not
     alter the next one built.
     """
     reference = factory()

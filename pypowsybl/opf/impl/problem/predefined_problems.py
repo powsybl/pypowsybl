@@ -4,7 +4,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-"""Ready-made problems. Each function assembles and returns a new ``OpfProblem``."""
+"""Implementation of the predefined problems, exposed publicly by ``pypowsybl.opf.catalog``."""
 from pypowsybl._pypowsybl import ElementType
 from pypowsybl.opf.impl.costs.minimize_dc_losses import MinimizeDcLossesFunction
 from pypowsybl.opf.impl.problem.controls import ControlTreatment, Penalized, Variable
@@ -20,13 +20,15 @@ _CONTROL_TARGETS = [Target(family, quantity)
 
 
 def loadflow() -> OpfProblem:
-    """Problem of the LOADFLOW mode: all controls held near their setpoints by a quadratic penalty."""
+    """Problem that keeps every control as close as possible to its setpoint, with a quadratic penalty on the
+    deviation. It reproduces the ``LOADFLOW`` mode of ``run_ac``."""
     return OpfProblem(controls={target: Penalized(quadratic=1.0) for target in _CONTROL_TARGETS})
 
 
 def redispatching() -> OpfProblem:
-    """Problem of the REDISPATCHING mode: generators and VSC converter stations penalized, line current
-    limits enforced."""
+    """Problem that enforces the permanent current limits of lines, at the lowest deviation of the active power and
+    voltage of generators and VSC converter stations from their setpoints. The controls of batteries and voltage
+    source converters are free. It reproduces the ``REDISPATCHING`` mode of ``run_ac``."""
     controls: dict[Target, ControlTreatment] = {target: Variable() for target in _CONTROL_TARGETS}
     for family in (ElementType.GENERATOR, ElementType.VSC_CONVERTER_STATION):
         controls[Target(family, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
@@ -36,6 +38,7 @@ def redispatching() -> OpfProblem:
 
 
 def acdc() -> OpfProblem:
-    """Problem of the ACDC mode: minimal DC losses, all controls free."""
+    """Problem that minimizes the losses of the DC system, all controls free. It reproduces the ``ACDC`` mode of
+    ``run_ac``."""
     return OpfProblem(cost_function=MinimizeDcLossesFunction(),
                       controls={target: Variable() for target in _CONTROL_TARGETS})
