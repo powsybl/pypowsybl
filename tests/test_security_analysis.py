@@ -21,6 +21,10 @@ def no_config():
     pp.set_config_read(False)
 
 
+def test_providers():
+    assert ["DynaFlow", "OpenLoadFlow", "TwoPassSecurityAnalysis"] == pp.security.get_provider_names()
+
+
 def test_default_provider():
     assert 'OpenLoadFlow' == pp.security.get_default_provider()
     pp.security.set_default_provider("provider")
