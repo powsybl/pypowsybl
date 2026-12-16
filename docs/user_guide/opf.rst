@@ -156,6 +156,11 @@ the load sign convention, so the generated power is their opposite:
     problem.controls[opf.Target(ElementType.GENERATOR, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
     result = opf.run(network, problem)
 
+Like the rest of the problem, the cost function is deep copied when the run starts: it must support
+``copy.deepcopy``, and the run uses the copy, found on ``result.problem.cost_function``. Read what the cost function
+needs from large objects, such as a network, when building it, rather than keeping a reference to them, which would
+be copied at each run.
+
 A cost function can also override ``priced``, to declare the targets it puts a value on. It is not used yet: it is
 reserved for checks run before the solve.
 
