@@ -113,12 +113,14 @@ All network elements are accessible as dataframes, using the following getters.
    Network.get_ratio_tap_changer_steps
    Network.get_ratio_tap_changers
    Network.get_reactive_capability_curve_points
+   Network.get_droop_curve_segments
    Network.get_shunt_compensators
    Network.get_static_var_compensators
    Network.get_substations
    Network.get_overload_management_systems
    Network.get_overload_management_systems_trippings
    Network.get_switches
+   Network.get_switch_flows
    Network.get_terminals
    Network.get_voltage_levels
    Network.get_vsc_converter_stations
@@ -236,6 +238,7 @@ Network elements can be created or removed using the following methods:
    Network.create_busbar_sections
    Network.create_buses
    Network.create_curve_reactive_limits
+   Network.create_droop_curve_segments
    Network.create_boundary_lines
    Network.create_dangling_lines
    Network.create_generators
@@ -330,6 +333,7 @@ Miscellaneous network functions
    Network.get_validation_level
    Network.validate
    Network.set_min_validation_level
+   Network.get_outage_groups
 
 
 I/O

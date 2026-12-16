@@ -55,5 +55,5 @@ runs:
       if: steps.cache-native.outputs.cache-hit == 'true'
       shell: bash
       run: |
-        unzip dist/binaries.zip -d dist/native
+        ${{ inputs.python-command }} -m zipfile -e dist/binaries.zip dist/native
         echo "PYPOWSYBL_NATIVE_BUILD_DIR=$GITHUB_WORKSPACE/dist/native" >> $GITHUB_ENV

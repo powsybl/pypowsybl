@@ -22,7 +22,7 @@
     <artifactId>pypowsybl-parent</artifactId>
 
     <packaging>pom</packaging>
-    <version>1.17.0-SNAPSHOT</version>
+    <version>1.18.0-SNAPSHOT</version>
     <description>PyPowSyBl Java part parent project</description>
     <url>https://www.powsybl.org</url>
 
@@ -68,8 +68,8 @@
 
     <properties>
         <java.version>25</java.version>
-        <powsybl-dependencies.version>2026.1.0</powsybl-dependencies.version>
-        <powsybl-open-reac.version>0.18.0</powsybl-open-reac.version>
+        <powsybl-dependencies.version>2026.2.1</powsybl-dependencies.version>
+        <powsybl-open-reac.version>0.19.1</powsybl-open-reac.version>
     </properties>
 
     <dependencyManagement>

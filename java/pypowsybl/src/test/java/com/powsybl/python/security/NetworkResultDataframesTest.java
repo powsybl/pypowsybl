@@ -41,7 +41,7 @@ class NetworkResultDataframesTest {
 
     private static PostContingencyResult post(String contingencyId, NetworkResult networkResult) {
         return new PostContingencyResult(new Contingency(contingencyId), PostContingencyComputationStatus.CONVERGED,
-                NO_VIOLATIONS, networkResult, new ConnectivityResult(0, 0, 0, 0, Set.of()), 0);
+                NO_VIOLATIONS, networkResult, new ConnectivityResult(0, 0, 0, 0, Set.of()), 0, List.of());
     }
 
     private static OperatorStrategyResult strategy(String strategyId, String contingencyId, NetworkResult networkResult) {
