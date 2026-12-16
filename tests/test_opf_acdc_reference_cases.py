@@ -33,6 +33,7 @@ from pypowsybl.opf.impl.model.variable_context import VariableContext
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
+# Also the values of pp.network.create_ac_dc_back_to_back_network.
 V_DC_REF_KV = 400.0
 P_REF_B_MW = -30.0
 P_LOAD_B_MW = 50.0
@@ -105,57 +106,6 @@ def build_ac_island(network, suffix, with_load=False):
     return voltage_level_id, bus_id
 
 
-def create_back_to_back_dc_network():
-    """Construct a test network with VSCs connected back-to-back without a DC line on the DC side, and to two AC islands on the AC side.
-
-    Returns:
-        network: A PyPowsybl network containing two voltage source converters connected by DC nodes.
-    """
-    n = pp.network.create_empty()
-
-    n.create_dc_nodes(id="dn1", nominal_v=400.0)
-    n.create_dc_nodes(id="dn2", nominal_v=400.0)
-    n.create_dc_grounds(id="dg", r=0.0, dc_node_id="dn2")
-
-    vl_a, bus_a = build_ac_island(n, "A", with_load=False)
-    vl_b, bus_b = build_ac_island(n, "B", with_load=True)
-
-    n.create_voltage_source_converters(
-        id="convA",
-        voltage_level_id=vl_a,
-        bus1_id=bus_a,
-        dc_node1_id="dn1",
-        dc_node2_id="dn2",
-        voltage_regulator_on=False,
-        control_mode="V_DC",
-        target_v_dc=V_DC_REF_KV,
-        target_q=0.0,
-        idle_loss=0.0,
-        switching_loss=0.0,
-        resistive_loss=0.0,
-        dc_connected1=True,
-        dc_connected2=True,
-    )
-    n.create_voltage_source_converters(
-        id="convB",
-        voltage_level_id=vl_b,
-        bus1_id=bus_b,
-        dc_node1_id="dn1",
-        dc_node2_id="dn2",
-        voltage_regulator_on=False,
-        control_mode="P_PCC",
-        target_p=P_REF_B_MW,
-        target_q=0.0,
-        idle_loss=0.0,
-        switching_loss=0.0,
-        resistive_loss=0.0,
-        dc_connected1=True,
-        dc_connected2=True,
-    )
-
-    return n
-
-
 def create_asymmetric_dc_line_network():
     """Construct a test network with VSCs connected over a DC line on the DC side, and to two AC islands on the AC side.
 
@@ -217,7 +167,7 @@ def test_back_to_back_dc_analytical():
 
     The test checks DC node voltages, converter AC power, and generator targets against expected values.
     """
-    n = create_back_to_back_dc_network()
+    n = pp.network.create_ac_dc_back_to_back_network()
 
     assert run_acdc(n), "OPF did not converge on back-to-back DC network"
 
@@ -573,7 +523,7 @@ def test_ac_islands_joined_only_by_dc_are_different_synchronous_components():
     every AC bus carries its own synchronous_component number, and two AC islands joined only by a
     DC link (no shared AC path) get two different ones. True before and after the fix; it is what
     makes per-component grouping possible at all."""
-    network = create_back_to_back_dc_network()
+    network = pp.network.create_ac_dc_back_to_back_network()
     cache = NetworkCache(network)
     assert cache.buses['synchronous_component'].nunique() == 2
 
@@ -583,7 +533,7 @@ def test_slack_bus_angle_bounds_pins_one_bus_per_synchronous_component():
     slack terminal, or else the first bus of the whole network) - every synchronous component after
     the first got no angle reference at all. Fails before the fix (only one component ends up with
     a (0.0, 0.0)-bounded bus); passes after, one per component."""
-    network = create_back_to_back_dc_network()
+    network = pp.network.create_ac_dc_back_to_back_network()
     cache, model, variable_context = _add_slack_bus_angle_bounds(network)
 
     for component, buses_in_component in cache.buses.groupby('synchronous_component'):

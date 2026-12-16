@@ -52,7 +52,8 @@ from .impl.network_creation_util import (
     create_dc_detailed_dc_switch_2_nodes,
     create_ac_dc_monopolar_network,
     create_ac_dc_bipolar_network,
-    create_ac_dc_bipolar_network_with_metallic_return
+    create_ac_dc_bipolar_network_with_metallic_return,
+    create_ac_dc_back_to_back_network
 )
 from .impl.util import (
     get_extensions_names,

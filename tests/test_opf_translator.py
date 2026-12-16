@@ -39,7 +39,7 @@ from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.translator import translate
 from pypowsybl._pypowsybl import ElementType
-from test_opf_golden_master import create_ac_dc_bipolar_with_voltage_regulator_on
+from opf_networks import create_ac_dc_bipolar_with_voltage_regulator_on
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
