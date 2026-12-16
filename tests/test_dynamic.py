@@ -9,6 +9,7 @@ import pypowsybl.dynamic as dyn
 import pytest
 import pandas as pd
 import pypowsybl.network as pn
+from pypowsybl import PyPowsyblError
 
 @pytest.fixture(autouse=True)
 def set_up():
@@ -45,7 +46,7 @@ def test_add_mapping():
     model_mapping.add_load_one_transformer_tap_changer(static_id='LOAD', parameter_set_id='lt_tc', model_name='LoadOneTransformerTapChanger')
     model_mapping.add_load_two_transformers(static_id='LOAD', parameter_set_id='ltt', model_name='LoadTwoTransformers')
     model_mapping.add_load_two_transformers_tap_changers(static_id='LOAD', parameter_set_id='ltt_tc', model_name='LoadTwoTransformersTapChangers')
-    model_mapping.add_base_generator(static_id='GEN', parameter_set_id='gen', model_name='GeneratorFictitious')
+    model_mapping.add_base_generator(static_id='GEN', parameter_set_id='gen', model_name='GeneratorAlphaBeta')
     model_mapping.add_synchronized_generator(static_id='GEN', parameter_set_id='sgen', model_name='GeneratorPVFixed')
     model_mapping.add_synchronous_generator(static_id='GEN', parameter_set_id='ssgen', model_name='GeneratorSynchronousThreeWindings')
     model_mapping.add_wecc(static_id='GEN', parameter_set_id='wecc', model_name='WT4BWeccCurrentSource')
@@ -78,13 +79,29 @@ def test_add_mapping():
                                                                  phase_shifter_id='PSI', model_name='PhaseShifterBlockingI')
     model_mapping.add_tap_changer_automation_system(dynamic_model_id='DM_TC', parameter_set_id='tc', static_id='LOAD',
                                                     side='HIGH_VOLTAGE', model_name='TapChangerAutomaton')
-    # Equipment with default model name and dynamic id
-    model_mapping.add_base_load(static_id='LOAD', parameter_set_id='lab')
     # Equipment model from Supported models
     model_name = model_mapping.get_supported_models('Load')[0]
     model_mapping.add_base_load(static_id='LOAD', parameter_set_id='lab', model_name=model_name)
     # Dynamic model from category name
     model_mapping.add_dynamic_model(category_name='Load', static_id='LOAD', parameter_set_id='lab', model_name='LoadPQ')
+
+def test_mapping_without_model_name():
+    network = pp.network.create_ieee9()
+    model_mapping = dyn.ModelMapping()
+    with pytest.raises(PyPowsyblError) as exc:
+        model_mapping.add_dynamic_model(category_name='Load', static_id='LOAD')
+    assert exc.match('Required column model_name is missing.')
+
+    generator_mapping_df = pd.DataFrame(
+        index=pd.Series(name='static_id', data=network.get_generators().index),
+        columns=['parameter_set_id', 'model_name'],
+        data=[['gen', 'GeneratorSynchronousThreeWindings'],
+              ['gen', ''],
+              ['gen', 'GeneratorSynchronousThreeWindings']]
+    )
+    with pytest.raises(PyPowsyblError) as exc:
+        model_mapping.add_synchronous_generator(generator_mapping_df)
+    assert exc.match('Model name row in 1 is missing.')
 
 
 def test_dynamic_dataframe():
@@ -185,15 +202,15 @@ def test_add_output_variables():
     with pytest.warns(DeprecationWarning):
         variables.add_dynamic_model_final_state_values('test_dyn_load_id_2', ['load_PPu', 'load_QPu'])
     with pytest.warns(DeprecationWarning):
-        variables.add_standard_model_final_state_values('test_bus_id_2', 'Upu_value')
+        variables.add_standard_model_final_state_values('test_bus_id_2', 'Upu')
     with pytest.warns(DeprecationWarning):
-        variables.add_standard_model_final_state_values('test_bus_id_2', ['Upu_value', 'U_value'])
+        variables.add_standard_model_final_state_values('test_bus_id_2', ['Upu', 'U'])
 
 
 def test_default_parameters():
     parameters = dyn.Parameters()
-    assert 0.0 == parameters.start_time
-    assert 10.0 == parameters.stop_time
+    assert parameters.start_time == 0.0
+    assert parameters.stop_time == 10.0
     assert not parameters.provider_parameters
 
 
@@ -203,10 +220,10 @@ def test_parameters():
         'precision': '1e-5'
     }
     parameters = dyn.Parameters(start_time=20, stop_time=100, provider_parameters=dynawo_param)
-    assert 20.0 == parameters.start_time
-    assert 100.0 == parameters.stop_time
-    assert 'IDA'== parameters.provider_parameters['solver.type']
-    assert '1e-5' == parameters.provider_parameters['precision']
+    assert parameters.start_time == 20.0
+    assert parameters.stop_time == 100.0
+    assert parameters.provider_parameters['solver.type'] == 'IDA'
+    assert parameters.provider_parameters['precision'] == '1e-5'
 
 
 def test_synchronous_generator_properties():

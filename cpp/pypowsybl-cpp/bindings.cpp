@@ -77,7 +77,7 @@ void deleteDataframe(dataframe* df) {
 std::shared_ptr<dataframe> createDataframe(py::list columnsValues, const std::vector<std::string>& columnsNames, const std::vector<int>& columnsTypes, const std::vector<bool>& isIndex) {
     int columnsNumber = columnsNames.size();
     std::shared_ptr<dataframe> dataframe(new ::dataframe(), ::deleteDataframe);
-    series* columns = new series[columnsNumber];
+    series* columns = new series[columnsNumber]();
     for (int indice = 0 ; indice < columnsNumber ; indice ++ ) {
         series* column = columns + indice;
         py::str name = (py::str) columnsNames[indice];
@@ -1074,9 +1074,18 @@ PYBIND11_MODULE(_pypowsybl, m) {
                         return seriesAsNumpyArray<int>(s);
                     case 3:
                         return seriesAsNumpyArray<bool>(s);
+                    case 4: // dictionary-encoded strings: the codes
+                        return seriesAsNumpyArray<int>(s);
                     default:
                         throw pypowsybl::PyPowsyblError("Series type not supported: " + std::to_string(s.type));
                 }
+            })
+            .def_property_readonly("dictionary", [](const series& s) -> py::object {
+                // distinct values of a dictionary-encoded string series (data holds the codes), None otherwise
+                if (s.type == 4) {
+                    return py::cast(pypowsybl::toVector<std::string>((array *) & s.dictionary));
+                }
+                return py::none();
             })
             .def_property_readonly("mask", [](const series& s) {
                 // optional string series already carry None in their data, no mask needed on python side
@@ -1390,7 +1399,7 @@ PYBIND11_MODULE(_pypowsybl, m) {
 
     m.def("create_rao", &pypowsybl::createRao, "Create rao context");
     m.def("run_rao", &pypowsybl::runRaoWithParameters, py::call_guard<py::gil_scoped_release>(), "Run a rao from buffered inputs",
-        py::arg("network"), py::arg("crac"), py::arg("rao_context"), py::arg("parameters"), py::arg("rao_provider"));
+        py::arg("network"), py::arg("crac"), py::arg("rao_context"), py::arg("parameters"));
     m.def("load_crac_source_with_parameters", ::loadCracSourceWithParameters, py::call_guard<py::gil_scoped_release>(), "Load crac source",
                         py::arg("network"), py::arg("crac_source"), py::arg("filename"), py::arg("parameters_source"));
     m.def("load_glsk_source", ::loadGlskSource, py::call_guard<py::gil_scoped_release>(), "Set glsk source", py::arg("glsk_source"));
@@ -1416,8 +1425,8 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("get_cost_results_for_timestamp", &pypowsybl::getCostResultsForTimestamp, "Get rao cost results for a timestamp", py::arg("crac"), py::arg("rao_result"), py::arg("timestamp"));
     m.def("get_virtual_cost_names", &pypowsybl::getVirtualCostNames, "Get virtual cost names", py::arg("rao_result"));
     m.def("get_virtual_cost_results", &pypowsybl::getVirtualCostsResults, "Get rao virtual cost results", py::arg("crac"), py::arg("rao_result"), py::arg("virtual_cost_name"));
-    m.def("run_voltage_monitoring", &pypowsybl::runVoltageMonitoring, py::call_guard<py::gil_scoped_release>(), "Run voltage monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("load_flow_parameters"), py::arg("provider"));
-    m.def("run_angle_monitoring", &pypowsybl::runAngleMonitoring, py::call_guard<py::gil_scoped_release>(), "Run angle monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("load_flow_parameters"), py::arg("provider"));
+    m.def("run_voltage_monitoring", &pypowsybl::runVoltageMonitoring, py::call_guard<py::gil_scoped_release>(), "Run voltage monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("rao_parameters"), py::arg("provider"));
+    m.def("run_angle_monitoring", &pypowsybl::runAngleMonitoring, py::call_guard<py::gil_scoped_release>(), "Run angle monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("rao_parameters"), py::arg("provider"));
     m.def("run_marmot", &pypowsybl::runMarmot, py::call_guard<py::gil_scoped_release>(), "Run marmot", py::arg("timestamps"), py::arg("networks"), py::arg("cracs"), py::arg("parameters"), py::arg("constraints"));
     m.def("load_time_coupled_constraints", ::loadTimeCoupledConstraintsSource, py::call_guard<py::gil_scoped_release>(), "Load time coupled constraints", py::arg("constraints_source"));
 

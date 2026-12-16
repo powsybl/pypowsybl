@@ -114,7 +114,7 @@ As we cannot set a PST on an interconnection, we set an equivalent null load cal
     >>> network.get_2_windings_transformers()
                             name    r    x       g        b  rated_u1  rated_u2  rated_s  p1  q1  i1  p2  q2  i2 voltage_level1_id voltage_level2_id    bus1_id    bus2_id  connected1  connected2
     id                                                                                                                                                                                        
-    BLOAD 11 BLOAD 12 2       0.5  1.5  0.0002  0.00015     400.0     400.0      NaN NaN NaN NaN NaN NaN NaN           BLOAD 1           BLOAD 1  BLOAD 1_1  BLOAD 1_0        True        True
+    BLOAD 11 BLOAD 12 2       0.5  1.5  0.0002  0.00015     400.0     400.0   1000.0 NaN NaN NaN NaN NaN NaN           BLOAD 1           BLOAD 1  BLOAD 1_1  BLOAD 1_0        True        True
     >>> network.get_phase_tap_changers()
                         side  tap  solved_tap_position low_tap  high_tap  step_count oltc  regulating  regulation_mode  regulation_value  target_deadband regulating_bus_id
     id

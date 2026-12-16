@@ -99,7 +99,7 @@ That section is intended for developers who wish to build pypowsybl from the sou
 
 Requirements:
 
-- Maven >= 3.1
+- Maven >= 3.9.9
 - Cmake >= 3.20
 - C++11 compiler
 - Python >= 3.10 for Linux (x86_64 and arm64), MacOS (arm64) and Windows

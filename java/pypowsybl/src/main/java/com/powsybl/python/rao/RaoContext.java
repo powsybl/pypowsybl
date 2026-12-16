@@ -18,14 +18,15 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.data.timecoupledconstraints.TimeCoupledConstraints;
 import com.powsybl.openrao.monitoring.Monitoring;
 import com.powsybl.openrao.monitoring.MonitoringInput;
+import com.powsybl.openrao.monitoring.angle.AngleMonitoring;
 import com.powsybl.openrao.monitoring.results.MonitoringResult;
-import com.powsybl.openrao.monitoring.results.RaoResultWithAngleMonitoring;
-import com.powsybl.openrao.monitoring.results.RaoResultWithVoltageMonitoring;
+import com.powsybl.openrao.monitoring.voltage.VoltageMonitoring;
 import com.powsybl.openrao.raoapi.Rao;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoStopCondition;
 import com.powsybl.openrao.raoapi.TimeCoupledRaoInput;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.openrao.searchtreerao.marmot.Marmot;
+import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -58,7 +59,7 @@ public class RaoContext {
         this.monitoringGlsk = glskDocument;
     }
 
-    public RaoResult run(Network network, RaoParameters parameters, String raoProvider) {
+    public RaoResult run(Network network, RaoParameters parameters) {
         if (crac == null) {
             throw new PowsyblException("Providing a crac source is mandatory to run a Rao.");
         }
@@ -66,7 +67,7 @@ public class RaoContext {
         if (loopFlowGlsk != null) {
             inputBuilder.withGlskProvider(loopFlowGlsk.getZonalGlsks(network));
         }
-        return Rao.find(raoProvider).run(inputBuilder.build(), parameters);
+        return Rao.find("OpenRAO").run(inputBuilder.build(), parameters);
     }
 
     public static RaoResult runMarmot(List<OffsetDateTime> timestamps, List<Network> networks, List<Crac> cracs, RaoParameters parameters, TimeCoupledConstraints timeCoupledConstraints) {
@@ -77,18 +78,20 @@ public class RaoContext {
             inputs.put(timestamps.get(i), RaoInput.build(n, crac).build());
         }
         TimeCoupledRaoInput timeCoupledInput = new TimeCoupledRaoInput(new TemporalDataImpl<>(inputs), timeCoupledConstraints);
-        return new Marmot().run(timeCoupledInput, parameters, ReportNode.NO_OP).join();
+        return Rao.find("OpenRAO").run(timeCoupledInput, parameters, ReportNode.NO_OP, RaoStopCondition.NO_OP);
     }
 
-    public RaoResultWithVoltageMonitoring runVoltageMonitoring(Network network, RaoResult resultIn, String provider, LoadFlowParameters parameters) {
-        Monitoring raoMonitoring = new Monitoring(provider, parameters);
+    public RaoResult runVoltageMonitoring(Network network, RaoResult resultIn, String provider, RaoParameters parameters) {
+        LoadFlowParameters loadFlowParameters = getLoadFlowParameters(parameters);
+        VoltageMonitoring raoMonitoring = new VoltageMonitoring(provider, loadFlowParameters);
         MonitoringInput inputs = MonitoringInput.buildWithVoltage(network, crac, resultIn).build();
         MonitoringResult monitoringResult = raoMonitoring.runMonitoring(inputs, 1);
-        return new RaoResultWithVoltageMonitoring(resultIn, monitoringResult);
+        return Monitoring.postProcessVoltageMonitoringResult(monitoringResult, inputs, parameters);
     }
 
-    public RaoResultWithAngleMonitoring runAngleMonitoring(Network network, RaoResult resultIn, String provider, LoadFlowParameters parameters) {
-        Monitoring raoMonitoring = new Monitoring(provider, parameters);
+    public RaoResult runAngleMonitoring(Network network, RaoResult resultIn, String provider, RaoParameters parameters) {
+        LoadFlowParameters loadFlowParameters = getLoadFlowParameters(parameters);
+        AngleMonitoring raoMonitoring = new AngleMonitoring(provider, loadFlowParameters);
         MonitoringInput inputs;
         if (monitoringGlsk != null) {
             inputs = MonitoringInput.buildWithAngle(network, crac, resultIn, monitoringGlsk.getZonalScalable(network)).build();
@@ -96,7 +99,18 @@ public class RaoContext {
             throw new PowsyblException("Providing glsk for angle monitoring is mandatory.");
         }
         MonitoringResult monitoringResult = raoMonitoring.runMonitoring(inputs, 1);
-        return new RaoResultWithAngleMonitoring(resultIn, monitoringResult);
+        return Monitoring.postProcessAngleMonitoringResult(monitoringResult, inputs, parameters);
+    }
+
+    private static LoadFlowParameters getLoadFlowParameters(RaoParameters parameters) {
+        LoadFlowParameters loadFlowParameters = new LoadFlowParameters();
+        if (parameters.getExtension(OpenRaoSearchTreeParameters.class) != null) {
+            loadFlowParameters = parameters.getExtension(OpenRaoSearchTreeParameters.class)
+                .getLoadFlowAndSensitivityParameters()
+                .getSensitivityWithLoadFlowParameters()
+                .getLoadFlowParameters();
+        }
+        return loadFlowParameters;
     }
 
     public Crac getCrac() {
