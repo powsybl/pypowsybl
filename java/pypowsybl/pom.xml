@@ -378,6 +378,10 @@
             <artifactId>powsybl-open-reac</artifactId>
             <version>${powsybl-open-reac.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.powsybl</groupId>
+            <artifactId>powsybl-twopass-security-analysis</artifactId>
+        </dependency>
 
         <!-- test -->
         <dependency>
