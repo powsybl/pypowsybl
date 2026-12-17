@@ -182,6 +182,7 @@ class DynamicModelsAdderTest {
                 Arguments.of("SynchronizedGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorPQ"),
                 Arguments.of("SynchronousGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorSynchronousFourWindings"),
                 Arguments.of("Wecc", EurostagTutorialExample1Factory.create(), "GEN", "WTG4AWeccCurrentSource"),
+                Arguments.of("IecGenerator", EurostagTutorialExample1Factory.create(), "GEN", "IECWT4BCurrentSource2015"),
                 Arguments.of("GridFormingConverter", EurostagTutorialExample1Factory.create(), "GEN", "GridFormingConverterDroopControl"),
                 Arguments.of("SignalNGenerator", EurostagTutorialExample1Factory.create(), "GEN", "GeneratorPVSignalN"),
                 Arguments.of("Transformer", EurostagTutorialExample1Factory.create(), "NGEN_NHV1", "TransformerFixedRatio"),

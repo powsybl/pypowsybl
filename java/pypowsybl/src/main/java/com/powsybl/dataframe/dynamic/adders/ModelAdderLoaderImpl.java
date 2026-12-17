@@ -28,6 +28,7 @@ public class ModelAdderLoaderImpl implements ModelAdderLoader {
             new SynchronizedGeneratorAdder(),
             new SynchronousGeneratorAdder(),
             new WeccAdder(),
+            new IecGeneratorAdder(),
             new GridFormingConverterAdder(),
             new SignalNGeneratorAdder(),
             new HvdcPAdder(),
