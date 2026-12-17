@@ -12,8 +12,8 @@ PGO requires **Oracle GraalVM**, it is not available in GraalVM Community Editio
 A PGO build is a three-pass build:
 
 1. **Instrumented build**: `native-image --pgo-instrument` produces a library that records branch and type profiles while it runs, and writes them to `default.iprof` in the working directory when the native image shutdown hooks run.
-2. **Instrumented run**: Running a training workload (workload.py) fills the profiles. Getting a profile out of the shared library needs `-H:+ProfilingEnableProfileDumpHooks` and a shutdown hook that fully ends the jvm (enabled with PYPOWSYBL_RUN_SHUTDOWN_HOOKS env variable) in CommonCFunctions.
-3. **Optimized build**: `native-image --pgo=<a.iprof>,<b.iprof>,...` uses the collected profiles.
+2. **Instrumented run**: Running a training workload (workload.py) fills a profile. Getting the profile out of the shared library needs `-H:+ProfilingEnableProfileDumpHooks` and a shutdown hook that fully ends the jvm (enabled with PYPOWSYBL_RUN_SHUTDOWN_HOOKS env variable) in CommonCFunctions.
+3. **Optimized build**: `native-image --pgo=<profile.iprof>` uses the collected profile.
 
 Both build passes are exposed as CMake options of the `native-image` target (`PYPOWSYBL_PGO_INSTRUMENT`, `PYPOWSYBL_PGO_PROFILES`), and as environment variables read by `setup.py` (same names).
 
@@ -26,12 +26,12 @@ pip install -r requirements.txt
 tools/pgo/build_pgo.sh
 ```
 
-The script builds and installs an instrumented wheel, runs the training workload (`tools/pgo/workload.py`), then builds the optimized wheel into `dist/`. Intermediate files, including the collected profiles (`build/pgo/profiles/*.iprof`), are kept in `build/pgo/`.
+The script builds and installs an instrumented wheel, runs the training workload (`tools/pgo/workload.py`), then builds the optimized wheel into `dist/`. Intermediate files, including the collected profile `pypowsybl.iprof`, are kept in `build/pgo/`.
 
 Options:
 
 - `PYTHON=<interpreter>` to select the Python used for the build (default: `python3`).
-- `PGO_PROFILE=<a.iprof>,<b.iprof>` to skip the first two steps and build directly with existing profiles.
+- `PGO_PROFILE=<file.iprof>` to skip the first two steps and build directly with an existing profile.
 - `BDIST_WHEEL_ARGS="..."` to forward extra arguments to `setup.py bdist_wheel`.
 
 ## The training workload
@@ -78,13 +78,15 @@ roughly doubles the native image build time. This is why no PGO build is perform
 # 1. instrumented build
 PYPOWSYBL_PGO_INSTRUMENT=ON pip install .
 
-# 2. collect profiles (run from outside the sources so that the installed package is used)
-cd /tmp
-PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 python <path to pypowsybl>/tools/pgo/workload.py --profiles-dir /tmp/profiles
-# -> /tmp/profiles/workload.iprof
+# 2. collect a profile (run from outside the sources so that the installed package is used; the workload
+#    writes its files in the current directory)
+mkdir /tmp/pgo-workload && cd /tmp/pgo-workload
+PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 python <path to pypowsybl>/tools/pgo/workload.py
+# -> /tmp/pgo-workload/default.iprof
 
 # 3. optimized build
-PYPOWSYBL_PGO_PROFILES=$(ls /tmp/profiles/*.iprof | paste -sd, -) pip install .
+cd <path to pypowsybl>
+PYPOWSYBL_PGO_PROFILES=/tmp/pgo-workload/default.iprof pip install .
 ```
 
 ## Notes
