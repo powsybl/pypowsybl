@@ -426,6 +426,12 @@ public:
     int sensitivity_variable_batch_size;
 };
 
+enum class ThreeWindingsTransformerFeederInfoMode {
+    ONLY_INSIDE_VOLTAGE_LEVEL = 0,
+    ONLY_OUTSIDE_VOLTAGE_LEVEL,
+    FULL_3WT
+};
+
 class SldParameters {
 public:
     SldParameters(sld_parameters* src);
@@ -443,6 +449,7 @@ public:
     std::string active_power_unit;
     std::string reactive_power_unit;
     std::string current_unit;
+    ThreeWindingsTransformerFeederInfoMode three_windings_transformer_feeder_info_mode;
 };
 
 enum class NadLayoutType {
@@ -1165,9 +1172,9 @@ void setLoopFlowGlsk(const JavaHandle& raoContext, const JavaHandle& glsk);
 void setMonitoringGlsk(const JavaHandle& raoContext, const JavaHandle& glsk);
 
 JavaHandle createDefaultRaoParameters();
-JavaHandle runRaoWithParameters(const JavaHandle& networkHandle, const JavaHandle& cracHandle, const JavaHandle& raoHandle, const RaoParameters& parameters, const std::string& raoProvider);
-JavaHandle runVoltageMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const LoadFlowParameters& parameters, const std::string& provider);
-JavaHandle runAngleMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const LoadFlowParameters& parameters, const std::string& provider);
+JavaHandle runRaoWithParameters(const JavaHandle& networkHandle, const JavaHandle& cracHandle, const JavaHandle& raoHandle, const RaoParameters& parameters);
+JavaHandle runVoltageMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const RaoParameters& parameters, const std::string& provider);
+JavaHandle runAngleMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const RaoParameters& parameters, const std::string& provider);
 JavaHandle runMarmot(const std::vector<std::string>& timestamps, std::vector<JavaHandle>& networks, std::vector<JavaHandle>& cracs,
                      const RaoParameters& parameters, const JavaHandle& constraints);
 

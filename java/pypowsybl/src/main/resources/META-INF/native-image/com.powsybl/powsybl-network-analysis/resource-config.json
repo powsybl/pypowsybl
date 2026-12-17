@@ -1,0 +1,11 @@
+{
+  "resources":{
+  "includes":[
+    {"pattern":"\\QMETA-INF/services/com.powsybl.na.network.LfNetworkLoader\\E"},
+    {"pattern":"\\QMETA-INF/services/com.powsybl.na.network.SlackBusSelectorParametersReader\\E"},
+    {"pattern":"\\Qcom/powsybl/openloadflow/lf/reports.properties\\E"},
+    {"pattern":"\\Qcom/powsybl/openloadflow/lf/reports_fr.properties\\E"},
+    {"pattern":"\\Qcom/powsybl/na/network/reports.properties\\E"},
+    {"pattern":"\\Qcom/powsybl/na/network/reports_fr.properties\\E"}
+  ]}
+}

@@ -1720,6 +1720,7 @@ SldParameters::SldParameters(sld_parameters* src) {
     active_power_unit =  toString(src->active_power_unit);
     reactive_power_unit =  toString(src->reactive_power_unit);
     current_unit =  toString(src->current_unit);
+    three_windings_transformer_feeder_info_mode = static_cast<ThreeWindingsTransformerFeederInfoMode>(src->three_windings_transformer_feeder_info_mode);
 }
 
 NadParameters::NadParameters(nad_parameters* src) {
@@ -1758,6 +1759,7 @@ void SldParameters::sld_to_c_struct(sld_parameters& res) const {
     res.active_power_unit = copyStringToCharPtr(active_power_unit);
     res.reactive_power_unit = copyStringToCharPtr(reactive_power_unit);
     res.current_unit = copyStringToCharPtr(current_unit);
+    res.three_windings_transformer_feeder_info_mode = (int) three_windings_transformer_feeder_info_mode;
 }
 
 void NadParameters::nad_to_c_struct(nad_parameters& res) const {
@@ -2475,19 +2477,19 @@ void setMonitoringGlsk(const JavaHandle& raoContext, const JavaHandle& glsk) {
     pypowsybl::PowsyblCaller::get()->callJava(::setMonitoringGlsk, raoContext, glsk);
 }
 
-JavaHandle runRaoWithParameters(const JavaHandle& networkHandle, const JavaHandle& cracHandle, const JavaHandle& raoHandle, const RaoParameters& parameters, const std::string& raoProvider) {
+JavaHandle runRaoWithParameters(const JavaHandle& networkHandle, const JavaHandle& cracHandle, const JavaHandle& raoHandle, const RaoParameters& parameters) {
     auto c_parameters = parameters.to_c_struct();
-    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runRao, networkHandle, cracHandle, raoHandle, c_parameters.get(), (char*) raoProvider.data());
+    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runRao, networkHandle, cracHandle, raoHandle, c_parameters.get());
 }
 
-JavaHandle runVoltageMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const LoadFlowParameters& parameters, const std::string& provider) {
-    auto c_loadflow_parameters = parameters.to_c_struct();
-    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runVoltageMonitoring, networkHandle, resultHandle, cracHandle, contextHandle, c_loadflow_parameters.get(), (char *) provider.data());
+JavaHandle runVoltageMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const RaoParameters& parameters, const std::string& provider) {
+    auto c_rao_parameters = parameters.to_c_struct();
+    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runVoltageMonitoring, networkHandle, resultHandle, cracHandle, contextHandle, c_rao_parameters.get(), (char *) provider.data());
 }
 
-JavaHandle runAngleMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const LoadFlowParameters& parameters, const std::string& provider) {
-    auto c_loadflow_parameters = parameters.to_c_struct();
-    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runAngleMonitoring, networkHandle, resultHandle, cracHandle, contextHandle, c_loadflow_parameters.get(), (char *) provider.data());
+JavaHandle runAngleMonitoring(const JavaHandle& networkHandle, const JavaHandle& resultHandle, const JavaHandle& cracHandle, const JavaHandle& contextHandle, const RaoParameters& parameters, const std::string& provider) {
+    auto c_rao_parameters = parameters.to_c_struct();
+    return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::runAngleMonitoring, networkHandle, resultHandle, cracHandle, contextHandle, c_rao_parameters.get(), (char *) provider.data());
 }
 
 JavaHandle runMarmot(const std::vector<std::string>& timestamps, std::vector<JavaHandle>& networks, std::vector<JavaHandle>& cracs,
