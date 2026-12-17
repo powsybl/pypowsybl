@@ -9,10 +9,10 @@
 """
 Scenarios of the PGO training workload, one per typical use of pypowsybl.
 
-Each scenario runs in its own process and writes its own profile. The amount of work of each scenario
+The scenarios run one after the other, in one process that writes one profile. The amount of work of each scenario
 sets how hot its code is in the final build, relative to the other scenarios: keep them in proportion to
 how much time users spend in each use case. Most of the work is done on node/breaker data, the production
-format; bus/breaker data (UCTE) only gets a small share.
+format; bus/breaker data (UCTE, MATPOWER, PSS/E) only gets a small share.
 
 The main training grid is the RELICAP common grid model (CGM): eight node/breaker CGMES 2.4 models of
 synthetic TSOs (Belgovia, Britheim, Espheim, Galia, Nordheim, Svedala and two HVDC links), merged on a
@@ -42,8 +42,8 @@ DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
 RAO_DIR = DATA_DIR / 'rao'
 
 # Amount of work of each scenario: the repetition counts below are multiples of it, so that the scenarios
-# keep their proportions. The workload takes about 30 s with an instrumented build on 16 cores.
-SCALE = 2
+# keep their proportions. The workload takes about 40 s with an instrumented build.
+SCALE = 1
 
 # Written by the prepare step, read by the other scenarios: the RELICAP CGM as a CGMES zip, the training
 # grid derived from it (countries, solved state) as XIIDM, a CRAC and RAO parameters for it.
@@ -297,7 +297,16 @@ def parsing(ctx: Context) -> None:
     # bus/breaker formats, small share
     for uct in sorted(DATA_DIR.glob('*.uct')):
         pp.network.load(uct)
-    pp.network.load(RAO_DIR / 'rao_network.uct')
+    ucte = pp.network.load(RAO_DIR / 'rao_network.uct')
+    _check_converged(lf.run_ac(ucte))
+    ucte.save(out / 'export.uct', format='UCTE')
+    # MATPOWER and PSS/E, as used in research (IEEE 118 is left for benchmarks)
+    for _ in range(SCALE):
+        for create in (pp.network.create_ieee30, pp.network.create_ieee57, pp.network.create_ieee300):
+            ieee = create()
+            for fmt, ext in (('MATPOWER', 'mat'), ('PSS/E', 'raw')):
+                ieee.save(out / f'ieee.{ext}', format=fmt)
+                _check_converged(lf.run_ac(pp.network.load(out / f'ieee.{ext}')))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -454,6 +463,16 @@ def sensitivity(ctx: Context) -> None:
         result = ac.run(net)
         result.get_sensitivity_matrix('ac_flows')
         result.get_bus_voltages_sensitivity_matrix()
+
+    # flow decomposition of the cross-border flows (needs countries, which the prepare step sets)
+    for run in range(max(1, SCALE // 2)):
+        fd = pp.flowdecomposition.create_decomposition()
+        contingencies = branches[run::2 * SCALE][:10]
+        fd.add_single_element_contingencies(contingencies)
+        fd.add_monitored_elements(branches[:100], contingencies)
+        fd.add_interconnections_as_monitored_elements()
+        # without slack distribution: its DC load flow cannot distribute the RELICAP slack mismatch
+        fd.run(net, load_flow_parameters=lf.Parameters(distributed_slack=False))
 
 
 # ---------------------------------------------------------------------------------------------------------------

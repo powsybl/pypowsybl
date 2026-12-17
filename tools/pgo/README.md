@@ -42,11 +42,11 @@ scenario per typical use (`scenarios.py`):
 
 | Scenario | What it runs | Share of the work |
 |---|---|---|
-| `parsing` | CGMES import of a CGM and of single models, CGMES export, XIIDM / binary IIDM / JIIDM, in-memory buffers, small UCTE files | ~30% |
-| `inspection` | network dataframes, topologies, extensions, variants, updates and what-if load flows, single line diagrams | ~14% |
+| `parsing` | CGMES import of a CGM and of single models, CGMES export, XIIDM / binary IIDM / JIIDM, in-memory buffers, UCTE import and export, MATPOWER and PSS/E round trips | ~30% |
+| `inspection` | network dataframes, topologies, extensions, variants, updates and what-if load flows, single line diagrams | ~10% |
 | `security` | AC and DC load flows with several parameter sets, AC security analyses (branch, generator and busbar contingencies, operator strategies, all branches and voltage levels monitored), DC security analysis; reading limit violations and the dense branch and bus results | ~30% |
-| `sensitivity` | DC sensitivities (generators, PSTs, country zones, with contingencies), AC sensitivity | ~6% |
-| `rao` | search tree and fast RAO on a CRAC made for the training grid, the bundled UCTE cases (loop flows, curative, costly) | ~20% |
+| `sensitivity` | DC sensitivities (generators, PSTs, country zones, with contingencies), AC sensitivity, flow decomposition | ~13% |
+| `rao` | search tree and fast RAO on a CRAC made for the training grid, the bundled UCTE cases (loop flows, curative, costly) | ~17% |
 
 Most of the work is done on the **RELICAP** common grid model, published by powsybl-core with its CGMES
 test data (`ReliCapGridCatalog.nineRealms()`): eight **node/breaker** CGMES models of synthetic TSOs,
@@ -55,13 +55,15 @@ switches). Node/breaker is the format of production grids. The `prepare` step re
 from the `powsybl-cgmes-conformity` jar, a dependency of the Java build, in the Maven local repository
 (`$MAVEN_REPO_LOCAL`, then `~/.m2/repository`). It gives a country to each TSO, widens
 the reactive limits that the solved state does not respect (with them, the load flow does not converge),
-and writes a CRAC for the grid. Bus/breaker data (UCTE) only gets a small share. Only realistic,
+and writes a CRAC for the grid. Bus/breaker data (UCTE, MATPOWER, PSS/E) only gets a small share. Only realistic,
 successful calls belong in a scenario: error paths and exotic options would teach the compiler that rare
 code is hot, and so would unit tests.
 
-Each scenario runs in its own process and directory, all in parallel, and writes its own profile: the
-workload takes about 30 s with an instrumented build on a 16 core machine (about 80 CPU seconds).
-`SCALE` in `scenarios.py` grows all the scenarios together.
+The scenarios run one after the other in a single process, which writes a single profile: native-image
+does not merge several profiles evenly (the order of the files in `--pgo=a.iprof,b.iprof` changes the
+result), while the counts of one process add up. The workload takes about 40 s with an instrumented
+build. `SCALE` in `scenarios.py` grows all the scenarios together: a profile needs each code path to run,
+not to run often, and a larger `SCALE` measured no faster.
 
 ## Continuous integration
 
@@ -79,7 +81,7 @@ PYPOWSYBL_PGO_INSTRUMENT=ON pip install .
 # 2. collect profiles (run from outside the sources so that the installed package is used)
 cd /tmp
 PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 python <path to pypowsybl>/tools/pgo/workload.py --profiles-dir /tmp/profiles
-# -> /tmp/profiles/<scenario>.iprof
+# -> /tmp/profiles/workload.iprof
 
 # 3. optimized build
 PYPOWSYBL_PGO_PROFILES=$(ls /tmp/profiles/*.iprof | paste -sd, -) pip install .

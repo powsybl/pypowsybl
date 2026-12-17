@@ -9,7 +9,7 @@
 #
 # Builds a profile-guided optimized (PGO) pypowsybl wheel in three steps:
 #   1. build a PGO instrumented wheel and install it,
-#   2. run the training workload (one process per use case, see workload.py) to collect profiles,
+#   2. run the training workload (see workload.py) to collect a profile,
 #   3. build the final wheel with the collected profiles.
 #
 # Requirements: Oracle GraalVM in JAVA_HOME (PGO is not available in GraalVM Community Edition),
@@ -60,7 +60,7 @@ if [ -z "${PGO_PROFILE:-}" ]; then
     echo "==> Step 2/3: running training workload to collect profiles in $PROFILES_DIR"
     rm -rf "$PROFILES_DIR"
     # The instrumented library writes default.iprof in the working directory when pypowsybl closes: the workload
-    # runs each scenario in its own directory, and collects the profiles. Run from a dedicated directory, which
+    # runs in its own directory, and collects the profile. Run from a dedicated directory, which
     # also ensures the installed (instrumented) package is imported, not the sources.
     WORKLOAD_DIR="$PGO_WORK_DIR/workload"
     rm -rf "$WORKLOAD_DIR" && mkdir -p "$WORKLOAD_DIR"
