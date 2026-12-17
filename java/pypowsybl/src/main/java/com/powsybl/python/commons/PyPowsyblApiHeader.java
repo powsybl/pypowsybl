@@ -1182,6 +1182,11 @@ public final class PyPowsyblApiHeader {
         @CField("current_unit")
         void setCurrentUnit(CCharPointer currentUnit);
 
+        @CField("three_windings_transformer_feeder_info_mode")
+        int getThreeWindingsTransformerFeederInfoMode();
+
+        @CField("three_windings_transformer_feeder_info_mode")
+        void setThreeWindingsTransformerFeederInfoMode(int threeWindingsTransformerFeederInfoMode);
     }
 
     @CStruct("nad_parameters")

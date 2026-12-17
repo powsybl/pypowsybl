@@ -426,6 +426,12 @@ public:
     int sensitivity_variable_batch_size;
 };
 
+enum class ThreeWindingsTransformerFeederInfoMode {
+    ONLY_INSIDE_VOLTAGE_LEVEL = 0,
+    ONLY_OUTSIDE_VOLTAGE_LEVEL,
+    FULL_3WT
+};
+
 class SldParameters {
 public:
     SldParameters(sld_parameters* src);
@@ -443,6 +449,7 @@ public:
     std::string active_power_unit;
     std::string reactive_power_unit;
     std::string current_unit;
+    ThreeWindingsTransformerFeederInfoMode three_windings_transformer_feeder_info_mode;
 };
 
 enum class NadLayoutType {
