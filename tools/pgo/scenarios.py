@@ -9,10 +9,9 @@
 """
 Scenarios of the PGO training workload, one per typical use of pypowsybl.
 
-The scenarios run one after the other, in one process that writes one profile. The amount of work of each scenario
-sets how hot its code is in the final build, relative to the other scenarios: keep them in proportion to
-how much time users spend in each use case. Most of the work is done on node/breaker data, the production
-format; bus/breaker data (UCTE, MATPOWER, PSS/E) only gets a small share.
+The scenarios run one after the other, in one process that writes one profile. (parallel runs don't seem to work well). 
+The amount of work of each scenario sets how hot its code is in the final build, relative to the other scenarios: 
+keep them in proportion to how much time users spend in each use case. 
 
 The main training grid is the RELICAP common grid model (CGM): eight node/breaker CGMES 2.4 models of
 synthetic TSOs (Belgovia, Britheim, Espheim, Galia, Nordheim, Svedala and two HVDC links), merged on a

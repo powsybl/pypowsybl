@@ -7,21 +7,7 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 """
-Training workload for the profile-guided optimization (PGO) of the pypowsybl native image.
-
-The workload covers the typical uses of pypowsybl, one scenario each (see scenarios.py): grid file
-parsing, network inspection and modification, load flow and security analysis, sensitivity analysis
-and remedial action optimisation. Code that no scenario runs gets no profile and is optimized less.
-Most of the work is done on a node/breaker common grid model of powsybl-core's CGMES test data, read from
-the powsybl-cgmes-conformity jar of the Maven local repository by a prepare step.
-
-The profile is written to default.iprof in the current directory when the native image shutdown hooks
-run, which pypowsybl only does (on exit) when the PYPOWSYBL_RUN_SHUTDOWN_HOOKS environment variable is set.
-The grids and exported files are written to the current directory too.
-
-The scenarios run one after the other in a single process. One profile rather than one per scenario:
-native-image does not merge several profiles evenly (the order of --pgo=a,b changes the result), while
-the counts of a single process add up.
+Training workload runner for the PGO functionality. This file only calls the scenarios in scenarios.py.
 """
 import os
 import sys

@@ -49,21 +49,12 @@ scenario per typical use (`scenarios.py`):
 | `rao` | search tree and fast RAO on a CRAC made for the training grid, the bundled UCTE cases (loop flows, curative, costly) | ~17% |
 
 Most of the work is done on the **RELICAP** common grid model, published by powsybl-core with its CGMES
-test data (`ReliCapGridCatalog.nineRealms()`): eight **node/breaker** CGMES models of synthetic TSOs,
-merged on a common boundary, with HVDC links, phase shifters and current limits (255 buses, 2,800
-switches). Node/breaker is the format of production grids. The `prepare` step reads the RELICAP files
+test data (`ReliCapGridCatalog.nineRealms()`). The `prepare` step reads the RELICAP files
 from the `powsybl-cgmes-conformity` jar, a dependency of the Java build, in the Maven local repository
 (`$MAVEN_REPO_LOCAL`, then `~/.m2/repository`). It gives a country to each TSO, widens
 the reactive limits that the solved state does not respect (with them, the load flow does not converge),
-and writes a CRAC for the grid. Bus/breaker data (UCTE, MATPOWER, PSS/E) only gets a small share. Only realistic,
-successful calls belong in a scenario: error paths and exotic options would teach the compiler that rare
-code is hot, and so would unit tests.
+and writes a CRAC for the grid. Bus/breaker data (UCTE, MATPOWER, PSS/E) is also added. 
 
-The scenarios run one after the other in a single process, which writes a single profile: native-image
-does not merge several profiles evenly (the order of the files in `--pgo=a.iprof,b.iprof` changes the
-result), while the counts of one process add up. The workload takes about 40 s with an instrumented
-build. `SCALE` in `scenarios.py` grows all the scenarios together: a profile needs each code path to run,
-not to run often, and a larger `SCALE` measured no faster.
 
 ## Continuous integration
 
