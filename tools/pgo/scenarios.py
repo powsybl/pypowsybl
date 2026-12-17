@@ -330,12 +330,16 @@ def _read_all_dataframes(net: Network, all_attributes: bool) -> None:
 def inspection(ctx: Context) -> None:
     net = ctx.training_grid()
     lf.run_ac(net)
-    rng = np.random.default_rng(1)
     vls = net.get_voltage_levels().index
     gens = net.get_generators(attributes=['target_p', 'max_p'])
     loads = net.get_loads(attributes=['p0', 'q0'])
     couplers = net.get_switches(attributes=['kind', 'open'])
     couplers = couplers[(couplers['kind'] == 'BREAKER') & ~couplers['open']].index[:50]
+    ratio_taps = net.get_ratio_tap_changers(attributes=['side', 'tap', 'high_tap'])
+    ratio_taps = ratio_taps[ratio_taps['side'] == '']  # only those of 2 windings transformers can be updated
+    phase_taps = net.get_phase_tap_changers(attributes=['tap', 'high_tap'])
+    boundary_lines = net.get_boundary_lines(attributes=['p0', 'q0', 'paired'])
+    boundary_lines = boundary_lines[~boundary_lines['paired']]  # the setpoints of tie line halves are not used
 
     for _ in range(40 * SCALE):
         _read_all_dataframes(net, all_attributes=False)
@@ -348,15 +352,19 @@ def inspection(ctx: Context) -> None:
         for vl in vls[:20]:
             net.get_bus_breaker_topology(vl)
 
-    # what-if studies: change injections and topology in variants, run load flows, read results
+    # what-if studies: change injections, transformer taps and topology in variants, run load flows, read results
     for i in range(20 * SCALE):
         variant = f'what_if_{i}'
         net.clone_variant('InitialState', variant)
         net.set_working_variant(variant)
+        scale = 0.9 + 0.05 * (i % 5)
         net.update_generators(pd.DataFrame(index=gens.index, data={
-            'target_p': np.minimum(gens['target_p'] * rng.uniform(0.9, 1.1, len(gens)), gens['max_p'])}))
-        net.update_loads(pd.DataFrame(index=loads.index, data={'p0': loads['p0'] * rng.uniform(0.9, 1.1, len(loads))}))
-        opened = rng.choice(couplers, size=5, replace=False)
+            'target_p': np.minimum(gens['target_p'] * scale, gens['max_p'])}))
+        net.update_loads(pd.DataFrame(index=loads.index, data={'p0': loads['p0'] * scale}))
+        net.update_boundary_lines(boundary_lines[['p0', 'q0']] * scale)
+        for taps, update in ((ratio_taps, net.update_ratio_tap_changers), (phase_taps, net.update_phase_tap_changers)):
+            update(pd.DataFrame(index=taps.index, data={'tap': (taps['tap'] + i % 3).clip(upper=taps['high_tap'])}))
+        opened = couplers[i % 10::10]
         net.update_switches(pd.DataFrame(index=opened, data={'open': True}))
         lf.run_ac(net, _ac_parameter_sets()[i % 3])
         net.get_buses()

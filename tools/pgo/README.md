@@ -43,7 +43,7 @@ scenario per typical use (`scenarios.py`):
 | Scenario | What it runs | Share of the work |
 |---|---|---|
 | `parsing` | CGMES import of a CGM and of single models, CGMES export, XIIDM / binary IIDM / JIIDM, in-memory buffers, UCTE import and export, MATPOWER and PSS/E round trips | ~30% |
-| `inspection` | network dataframes, topologies, extensions, variants, updates and what-if load flows, single line diagrams | ~10% |
+| `inspection` | network dataframes, topologies, extensions, variants, updates (injections, boundary lines, transformer taps, switches) and what-if load flows, single line diagrams | ~10% |
 | `security` | AC and DC load flows with several parameter sets, AC security analyses (branch, generator and busbar contingencies, operator strategies, all branches and voltage levels monitored), DC security analysis; reading limit violations and the dense branch and bus results | ~30% |
 | `sensitivity` | DC sensitivities (generators, PSTs, country zones, with contingencies), AC sensitivity, flow decomposition | ~13% |
 | `rao` | search tree and fast RAO on a CRAC made for the training grid, the bundled UCTE cases (loop flows, curative, costly) | ~17% |
