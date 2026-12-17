@@ -67,6 +67,41 @@ def test_simulation():
     assert False == res.final_state_values().loc['NETWORK_B3_Upu'].empty
     assert False == res.timeline().empty
 
+def test_simulation_from_json():
+    """
+    Running that test requires to have installed dynawo,
+    and configured its path in your config.yml.
+    """
+
+    network = pp.network.create_ieee14()
+
+    testPath = Path(__file__).parent
+    model_mapping = dyn.ModelMapping()
+    model_mapping.add_dynamic_models_from_file(testPath.joinpath('dynamicModels.json'))
+    model_mapping.add_base_load(static_id='B3-L', parameter_set_id='LAB', model_name='LoadAlphaBeta')
+
+    event_mapping = dyn.EventMapping()
+    event_mapping.add_disconnection(static_id='L1-2-1', start_time=5, disconnect_only='TWO')
+    event_mapping.add_active_power_variation(static_id='B3-L', start_time=4, delta_p=0.02)
+
+    dynawo_param = {
+        'parametersFile': str(testPath.joinpath('models.par')),
+        'network.parametersFile': str(testPath.joinpath('network.par')),
+        'network.parametersId': 'Network',
+        'solver.parametersFile': str(testPath.joinpath('solvers.par')),
+        'solver.parametersId': 'IDA',
+        'solver.type': 'IDA',
+        'precision': '1e-5'
+    }
+    param = dyn.Parameters(start_time=0, stop_time=100, provider_parameters=dynawo_param)
+
+    sim = dyn.Simulation()
+    res = sim.run(network=network, model_mapping=model_mapping, event_mapping=event_mapping, parameters=param)
+
+    assert DynamicSimulationStatus.SUCCESS == res.status()
+    assert "" == res.status_text()
+    assert False == res.timeline().empty
+
 def test_minimal_simulation():
     """
     Running that test requires to have installed dynawo,

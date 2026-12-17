@@ -1017,6 +1017,7 @@ NadParameters* createNadParameters();
 //handle creation
 JavaHandle createDynamicSimulationContext();
 JavaHandle createDynamicModelMapping();
+void addDynamicModelsFromFile(JavaHandle dynamicMappingHandle, const std::string& dynamicModelsFile);
 JavaHandle createTimeseriesMapping();
 JavaHandle createEventMapping();
 

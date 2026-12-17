@@ -4,11 +4,16 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+from os import PathLike
 from typing import List, Optional, Union
 from numpy.typing import ArrayLike
 from pandas import DataFrame
 from pypowsybl import _pypowsybl as _pp
-from pypowsybl.utils import create_data_frame_from_series_array, _get_c_dataframes  # pylint: disable=protected-access
+from pypowsybl.utils import (
+    _get_c_dataframes,
+    create_data_frame_from_series_array,
+    path_to_str,
+)  # pylint: disable=protected-access
 
 
 class ModelMapping:
@@ -18,6 +23,16 @@ class ModelMapping:
 
     def __init__(self) -> None:
         self._handle = _pp.create_dynamic_model_mapping()
+
+    def add_dynamic_models_from_file(self, dynamic_models_file: Union[str, PathLike]) -> None:
+        """
+        Add dynamic models from a Dynawo JSON file.
+        The file is loaded when the simulation is run; setting another file replaces the previous one.
+
+        Args:
+            dynamic_models_file: path to a Dynawo dynamic models JSON file.
+        """
+        _pp.add_dynamic_models_from_file(self._handle, path_to_str(dynamic_models_file))
 
     def get_categories_names(self) -> List[str]:
         """
