@@ -663,6 +663,11 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("run_loadflow_validation", &pypowsybl::runLoadFlowValidation, "Run a load flow validation", py::arg("network"),
           py::arg("validation_type"), py::arg("validation_parameters"));
 
+    py::enum_<pypowsybl::ThreeWindingsTransformerFeederInfoMode>(m, "ThreeWindingsTransformerFeederInfoMode")
+        .value("ONLY_INSIDE_VOLTAGE_LEVEL", pypowsybl::ThreeWindingsTransformerFeederInfoMode::ONLY_INSIDE_VOLTAGE_LEVEL)
+        .value("ONLY_OUTSIDE_VOLTAGE_LEVEL", pypowsybl::ThreeWindingsTransformerFeederInfoMode::ONLY_OUTSIDE_VOLTAGE_LEVEL)
+        .value("FULL_3WT", pypowsybl::ThreeWindingsTransformerFeederInfoMode::FULL_3WT);
+
     py::class_<pypowsybl::SldParameters>(m, "SldParameters")
         .def(py::init(&pypowsybl::createSldParameters))
         .def_readwrite("use_name", &pypowsybl::SldParameters::use_name)
@@ -675,7 +680,8 @@ PYBIND11_MODULE(_pypowsybl, m) {
         .def_readwrite("display_current_feeder_info", &pypowsybl::SldParameters::display_current_feeder_info)
         .def_readwrite("active_power_unit", &pypowsybl::SldParameters::active_power_unit)
         .def_readwrite("reactive_power_unit", &pypowsybl::SldParameters::reactive_power_unit)
-        .def_readwrite("current_unit", &pypowsybl::SldParameters::current_unit);
+        .def_readwrite("current_unit", &pypowsybl::SldParameters::current_unit)
+        .def_readwrite("three_windings_transformer_feeder_info_mode", &pypowsybl::SldParameters::three_windings_transformer_feeder_info_mode);
 
     py::enum_<pypowsybl::NadLayoutType>(m, "NadLayoutType")
             .value("FORCE_LAYOUT", pypowsybl::NadLayoutType::FORCE_LAYOUT)
