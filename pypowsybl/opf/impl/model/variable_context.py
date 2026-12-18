@@ -13,7 +13,7 @@ from typing import Any, cast
 from pypowsybl.opf.impl.model.model import Model
 from pypowsybl.opf.impl.model.bounds import Bounds
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
-from pypowsybl.opf.impl.settings import Verbosity
+from pypowsybl.opf.impl.settings import Verbosity, diagnostic_level
 from pypowsybl.opf.impl.util import TRACE_LEVEL, HvdcRow
 
 logger = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ class VariableContext:
 
         if too_small_q_bounds_generator_ids:
             logger.log(
-                logging.DEBUG if verbosity == Verbosity.SILENT else logging.WARNING,
+                diagnostic_level(verbosity, logging.WARNING),
                 f"{len(too_small_q_bounds_generator_ids)} generators|batteries have too small reactive power bounds")
 
         shunt_nums: list[int] = []

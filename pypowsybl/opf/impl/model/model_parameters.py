@@ -5,11 +5,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-import logging
 from enum import Enum
 
 from pypowsybl.opf.impl.model.bounds import Bounds
-from pypowsybl.opf.impl.settings import Verbosity
+from pypowsybl.opf.impl.settings import Verbosity, diagnostic_level
 
 
 class SolverType(Enum):
@@ -59,8 +58,6 @@ class ModelParameters:
     def diagnostic_level(self, level: int) -> int:
         """Return the level at which a component logs a diagnostic of the given level.
 
-        The level is unchanged in normal verbosity. In silent verbosity, what is below ERROR drops to DEBUG.
+        The level is unchanged in normal verbosity. In silent verbosity, a level below ERROR drops to DEBUG.
         """
-        if self._verbosity == Verbosity.SILENT and level < logging.ERROR:
-            return logging.DEBUG
-        return level
+        return diagnostic_level(self._verbosity, level)

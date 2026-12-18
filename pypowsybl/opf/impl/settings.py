@@ -4,6 +4,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import logging
 import math
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -22,10 +23,20 @@ class Verbosity(Enum):
 
     Members:
         NORMAL: the solver prints its progress and the framework logs as usual.
-        SILENT: the solver prints nothing; of the framework's own logs, only the errors remain.
+        SILENT: the solver prints nothing; component warnings drop to DEBUG, errors and INFO logs remain.
     """
     NORMAL = "NORMAL"
     SILENT = "SILENT"
+
+
+def diagnostic_level(verbosity: Verbosity, level: int) -> int:
+    """Return the level at which a component logs a diagnostic of the given level.
+
+    The level is unchanged in normal verbosity. In silent verbosity, a level below ERROR drops to DEBUG.
+    """
+    if verbosity == Verbosity.SILENT and level < logging.ERROR:
+        return logging.DEBUG
+    return level
 
 
 @dataclass(frozen=True)
@@ -35,12 +46,14 @@ class Settings:
     Attributes:
         write_back: When the solution is written back to the network.
         verbosity: How much the run writes: ``Verbosity.NORMAL`` (the default), or ``Verbosity.SILENT`` for no output
-            from the solver and only the error logs of the framework.
+            from the solver; the warnings of the framework's components then drop to the DEBUG level, while their
+            errors and the INFO logs remain.
         default_voltage_bounds: Voltage bounds (min, max) in per unit for buses whose voltage level has none,
             unless the problem sets them.
 
     Raises:
-        TypeError: if write_back is not a WriteBack member, if verbosity is not a Verbosity member, or if default_voltage_bounds is not a pair.
+        TypeError: if write_back is not a WriteBack member, if verbosity is not a Verbosity member, or if
+            default_voltage_bounds is not a pair.
         ValueError: if a bound of default_voltage_bounds is not finite.
     """
     write_back: WriteBack = WriteBack.ON_SUCCESS

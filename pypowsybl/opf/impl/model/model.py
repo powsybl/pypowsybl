@@ -7,7 +7,6 @@
 #
 from __future__ import annotations
 
-import logging
 from typing import Protocol, Any
 
 import numpy as np
@@ -15,8 +14,6 @@ import pyoptinterface as poi
 
 from pypowsybl.opf.impl.model.model_parameters import SolverType
 from pypowsybl.opf.impl.settings import Verbosity
-
-logger = logging.getLogger(__name__)
 
 
 class Model(Protocol):
@@ -147,12 +144,14 @@ def create_model(solver_type: SolverType, solver_options: dict[str, object],
     else:
         raise ValueError(f"Unsupported solver type: {solver_type}")
 
-    # apply solver-specific raw parameters if provided
+    # Apply the solver-specific raw parameters. Knitro raises on an option it does not know. Ipopt does not: it
+    # ignores the option and prints a message when it solves, so nothing can be rejected here.
     for name, value in solver_options.items():
         try:
             model.set_raw_parameter(str(name), value)
         except Exception as e:
-            logger.log(logging.DEBUG if verbosity == Verbosity.SILENT else logging.WARNING,
-                       f"Failed to set solver parameter '{name}' to '{value}': {e}")
+            if solver_type == SolverType.KNITRO:
+                raise ValueError(f"Unknown {solver_type.name} option: '{name}'") from e
+            raise
 
     return model

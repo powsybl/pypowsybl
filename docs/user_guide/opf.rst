@@ -235,6 +235,11 @@ and ``engine_options``, passed to the solver as they are:
     parameters = opf.SolveParameters(engine=opf.SolverType.KNITRO, engine_options={'feastol': 1e-3})
     result = opf.run(network, opf.catalog.redispatching(), parameters)
 
+An option the solver does not know is handled differently by each solver:
+
+- Knitro: :func:`run` raises a ``ValueError`` naming the option, before building the model;
+- Ipopt: the option is ignored, and Ipopt prints a message about it when it solves. The run goes on without it.
+
 
 Settings
 --------
@@ -244,8 +249,8 @@ Settings
 - ``write_back``: when the solution is written back to the network. With ``WriteBack.ON_SUCCESS``, the default, it is
   written when the solve converges. With ``WriteBack.NEVER``, the network is left unchanged;
 - ``verbosity``: how much the run writes. ``Verbosity.NORMAL``, the default, keeps the output of the solver and the
-  logs as they are. ``Verbosity.SILENT`` removes all output of the solver; of the logs of the framework, only the
-  errors remain;
+  logs as they are. ``Verbosity.SILENT`` removes all output of the solver. The warnings of the components of the
+  framework then drop to the DEBUG level and their errors remain; its INFO logs are still emitted;
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
   the problem sets them. (0.8, 1.1) by default.
 
