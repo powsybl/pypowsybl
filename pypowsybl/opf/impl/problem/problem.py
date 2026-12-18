@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from pypowsybl.opf.impl.model.cost_function import CostFunction
+from pypowsybl.opf.impl.problem.acdc_model import AcDcModel
 from pypowsybl.opf.impl.problem.controls import ControlTreatment
+from pypowsybl.opf.impl.problem.network_model import NetworkModel
 from pypowsybl.opf.impl.target import Target
 
 
@@ -27,23 +29,6 @@ class Limits:
     enforced: set[Target] = field(default_factory=set)
     reactive_bounds_reduction: float = 0.1
     default_voltage_bounds: Optional[tuple[float, float]] = None
-
-
-@dataclass
-class NetworkModel:
-    """Network equations of a problem. Each subclass describes one formulation, such as the full AC/DC
-    equations or a linearized model."""
-
-
-@dataclass
-class AcDcModel(NetworkModel):
-    """Full AC/DC network equations. The setpoints of voltage source converters are not part of the model: the
-    controls of the problem hold them (see ``Fixed``).
-
-    Attributes:
-        twt_split_shunt_admittance: Whether to split the shunt admittance of transformers between both sides.
-    """
-    twt_split_shunt_admittance: bool = False
 
 
 @dataclass

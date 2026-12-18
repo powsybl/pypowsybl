@@ -4,7 +4,13 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-"""Translator: turns a problem into what the backend needs to build the optimization model."""
+"""Translator: turns a problem into what the backend needs to build the optimization model.
+
+The constraints are assembled in this order: the equations of the network model, then the components drawn from the
+limits of the problem, then those drawn from its controls. The variable bounds are assembled in this order: the bounds
+of the equipment and the numerical safeguards, then the structural bounds of the network model. The structural bounds
+come last: a limit cannot loosen a structural fixing.
+"""
 from dataclasses import dataclass
 from typing import Any, Optional, cast
 
@@ -18,25 +24,11 @@ from pypowsybl.opf.impl.bounds.bus_voltage_bounds import BusVoltageBounds
 from pypowsybl.opf.impl.bounds.dc_line_current_bounds import DcLineCurrentBounds
 from pypowsybl.opf.impl.bounds.dc_node_voltage_bounds import DcNodeVoltageBounds
 from pypowsybl.opf.impl.bounds.generator_power_bounds import GeneratorPowerBounds
-from pypowsybl.opf.impl.bounds.slack_bus_angle_bounds import SlackBusAngleBounds
 from pypowsybl.opf.impl.bounds.transformer_3w_middle_voltage_bounds import Transformer3wMiddleVoltageBounds
 from pypowsybl.opf.impl.bounds.voltage_source_converter_power_bounds import VoltageSourceConverterPowerBounds
 from pypowsybl.opf.impl.bounds.vsc_cs_power_bounds import VscCsPowerBounds
-from pypowsybl.opf.impl.constraints.boundary_line_flow_constraints import BoundaryLineFlowConstraints
-from pypowsybl.opf.impl.constraints.branch_flow_constraints import BranchFlowConstraints
 from pypowsybl.opf.impl.constraints.current_limit_constraints import CurrentLimitConstraints
 from pypowsybl.opf.impl.constraints.converter_setpoint_constraints import ConverterSetpointConstraints
-from pypowsybl.opf.impl.constraints.dc_current_balance_constraints import DcCurrentBalanceConstraints
-from pypowsybl.opf.impl.constraints.dc_ground_constraints import DcGroundConstraints
-from pypowsybl.opf.impl.constraints.dc_line_constraints import DcLineConstraints
-from pypowsybl.opf.impl.constraints.dc_switch_constraints import DcSwitchConstraints
-from pypowsybl.opf.impl.constraints.hvdc_line_constraints import HvdcLineConstraints
-from pypowsybl.opf.impl.constraints.power_balance_constraints import PowerBalanceConstraints
-from pypowsybl.opf.impl.constraints.shunt_flow_constraints import ShuntFlowConstraints
-from pypowsybl.opf.impl.constraints.static_var_compensator_reactive_limits_constraints import \
-    StaticVarCompensatorReactiveLimitsConstraints
-from pypowsybl.opf.impl.constraints.transformer_3w_flow_constraints import Transformer3wFlowConstraints
-from pypowsybl.opf.impl.constraints.voltage_source_converter_constraints import VoltageSourceConverterConstraints
 from pypowsybl.opf.impl.model.bounds import Bounds
 from pypowsybl.opf.impl.model.constraints import Constraints
 from pypowsybl.opf.impl.model.cost_function import CostFunction
@@ -97,7 +89,6 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
                                        parameters.engine,
                                        parameters.engine_options)
     variable_bounds: list[VariableBounds] = [BusVoltageBounds(),
-                                             SlackBusAngleBounds(),
                                              GeneratorPowerBounds(),
                                              BatteryPowerBounds(),
                                              VscCsPowerBounds(),
@@ -106,18 +97,8 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
                                              VoltageSourceConverterPowerBounds(),
                                              DcNodeVoltageBounds(),
                                              DcLineCurrentBounds()]
-    constraints: list[Constraints] = [BranchFlowConstraints(problem.model.twt_split_shunt_admittance),
-                                      ShuntFlowConstraints(),
-                                      StaticVarCompensatorReactiveLimitsConstraints(),
-                                      HvdcLineConstraints(),
-                                      PowerBalanceConstraints(),
-                                      BoundaryLineFlowConstraints(),
-                                      Transformer3wFlowConstraints(problem.model.twt_split_shunt_admittance),
-                                      DcLineConstraints(),
-                                      DcSwitchConstraints(),
-                                      VoltageSourceConverterConstraints(),
-                                      DcCurrentBalanceConstraints(),
-                                      DcGroundConstraints()]
+    variable_bounds += problem.model.structural_bounds()
+    constraints: list[Constraints] = problem.model.physics_equations()
     if LINE_CURRENT in problem.limits.enforced:
         constraints.append(CurrentLimitConstraints())
     fixed = frozenset(target.quantity for target, treatment in problem.controls.items()

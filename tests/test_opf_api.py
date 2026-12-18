@@ -13,8 +13,8 @@ from pyoptinterface import ExprBuilder
 
 import pypowsybl as pp
 from pypowsybl.network import ElementType
-from pypowsybl.opf import (CostFunction, Fixed, OptimalPowerFlowMode, OptimalPowerFlowParameters, Penalized,
-                           Quantity, Settings, Target, Variable, WriteBack, catalog)
+from pypowsybl.opf import (CostFunction, Fixed, NetworkModel, OptimalPowerFlowMode, OptimalPowerFlowParameters,
+                           Penalized, Quantity, Settings, Target, Variable, WriteBack, catalog)
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
@@ -248,6 +248,28 @@ def test_converter_control_with_an_invalid_treatment_is_rejected(treatment):
     problem = catalog.loadflow()
     problem.controls[Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)] = treatment
     with pytest.raises(ValueError, match='VOLTAGE_SOURCE_CONVERTER DC_VOLTAGE'):
+        pp.opf.run(pp.network.create_ieee14(), problem)
+
+
+def test_network_model_without_its_equations_cannot_be_instantiated():
+    class Incomplete(NetworkModel):
+        pass
+
+    with pytest.raises(TypeError):
+        Incomplete()
+
+
+def test_network_model_other_than_acdc_is_rejected():
+    class OtherModel(NetworkModel):
+        def physics_equations(self):
+            return []
+
+        def structural_bounds(self):
+            return []
+
+    problem = catalog.loadflow()
+    problem.model = OtherModel()
+    with pytest.raises(ValueError, match='OtherModel'):
         pp.opf.run(pp.network.create_ieee14(), problem)
 
 
