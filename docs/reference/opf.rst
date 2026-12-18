@@ -47,6 +47,7 @@ Describing a problem
     AcDcModel
     Penalized
     Variable
+    Fixed
     Target
     CostFunction
 

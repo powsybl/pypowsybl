@@ -69,10 +69,11 @@ before running it.
      - Keeps every control as close as possible to its setpoint, with a quadratic penalty on the deviation.
    * - ``catalog.redispatching()``
      - Enforces the permanent current limits of lines, at the lowest deviation of the active power and voltage of
-       generators and VSC converter stations from their setpoints. The controls of batteries and voltage source
-       converters are free.
+       generators and VSC converter stations from their setpoints.
    * - ``catalog.acdc()``
-     - Minimizes the losses of the DC system (see the AC/DC model overview below). All controls are free.
+     - Minimizes the losses of the DC system (see the AC/DC model overview below).
+
+All three problems hold the setpoints of voltage source converters (see :ref:`opf-converter-setpoints`).
 
 
 Describing a problem
@@ -89,18 +90,25 @@ Controls
 ~~~~~~~~
 
 Controls are rules per element family, keyed by a :class:`Target`: an element family and a :class:`Quantity`.
-The controls are the active power and the voltage of generators, batteries, VSC converter stations and voltage source
-converters. Each is given one of these treatments:
+The quantities that are controls are:
+
+- generators, batteries and VSC converter stations: ``ACTIVE_POWER`` and ``VOLTAGE``;
+- voltage source converters: ``ACTIVE_POWER``, ``DC_VOLTAGE``, ``VOLTAGE`` and ``REACTIVE_POWER``, one per setpoint
+  (see below).
+
+Each control is given one of these treatments:
 
 - :class:`Penalized`: the control stays near its setpoint. The deviation ``delta`` from the setpoint adds
   ``linear * delta + quadratic * delta**2`` to the objective. The linear term is signed;
-- :class:`Variable`: the control is free within its limits, without penalty. A control missing from the problem is
-  free as well.
+- :class:`Variable`: the control is free within its limits, without penalty;
+- :class:`Fixed`: the control is held at its setpoint by an equality. Accepted on voltage source converters only; on
+  another family, it raises a ``ValueError``.
 
-The elements that carry a control are:
+A control missing from the problem is free, as with :class:`Variable`.
 
-- active power: connected generators and batteries, rectifier VSC converter stations, voltage source converters in
-  ``P_PCC`` control mode;
+For generators, batteries and VSC converter stations, the elements that carry a control are:
+
+- active power: connected generators and batteries, rectifier VSC converter stations;
 - voltage: elements with ``voltage_regulator_on``, on the bus they are connected to.
 
 For instance, to let the active power of generators move freely in the load flow problem:
@@ -111,6 +119,52 @@ For instance, to let the active power of generators move freely in the load flow
 
     problem = opf.catalog.loadflow()
     problem.controls[opf.Target(ElementType.GENERATOR, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
+
+.. _opf-converter-setpoints:
+
+Setpoints of voltage source converters
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A voltage source converter has one setpoint on its DC side and one on its AC side, chosen by its IIDM mode. Each
+setpoint has its own quantity:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Side
+     - IIDM mode
+     - Setpoint
+     - Target
+   * - DC
+     - ``control_mode == 'P_PCC'``
+     - ``target_p``
+     - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)``
+   * - DC
+     - ``control_mode == 'V_DC'``
+     - ``target_v_dc``
+     - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)``
+   * - AC
+     - ``voltage_regulator_on``
+     - ``target_v_ac``
+     - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.VOLTAGE)``
+   * - AC
+     - ``voltage_regulator_on`` false
+     - ``target_q``
+     - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)``
+
+The treatment says how a setpoint is held; the IIDM mode of the converter says which one. A control applies only to
+the converters whose mode uses its setpoint, and has no effect on the others: ``Fixed`` on ``ACTIVE_POWER`` holds the
+converters in ``P_PCC`` mode and leaves those in ``V_DC`` mode free. Only converters connected on their AC side carry a
+control.
+
+The predefined problems hold the four setpoints with ``Fixed``. A problem built without the catalog leaves them free
+unless it declares them. For instance, to keep the DC voltage of the ``V_DC`` converters and optimize the active power
+of the others:
+
+.. code-block:: python
+
+    problem = opf.catalog.loadflow()
+    problem.controls[opf.Target(ElementType.VOLTAGE_SOURCE_CONVERTER, opf.Quantity.ACTIVE_POWER)] = opf.Variable()
 
 Limits
 ~~~~~~

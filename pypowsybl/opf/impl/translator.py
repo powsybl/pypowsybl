@@ -25,6 +25,7 @@ from pypowsybl.opf.impl.bounds.vsc_cs_power_bounds import VscCsPowerBounds
 from pypowsybl.opf.impl.constraints.boundary_line_flow_constraints import BoundaryLineFlowConstraints
 from pypowsybl.opf.impl.constraints.branch_flow_constraints import BranchFlowConstraints
 from pypowsybl.opf.impl.constraints.current_limit_constraints import CurrentLimitConstraints
+from pypowsybl.opf.impl.constraints.converter_setpoint_constraints import ConverterSetpointConstraints
 from pypowsybl.opf.impl.constraints.dc_current_balance_constraints import DcCurrentBalanceConstraints
 from pypowsybl.opf.impl.constraints.dc_ground_constraints import DcGroundConstraints
 from pypowsybl.opf.impl.constraints.dc_line_constraints import DcLineConstraints
@@ -120,6 +121,10 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
                                       DcGroundConstraints()]
     if LINE_CURRENT in problem.limits.enforced:
         constraints.append(CurrentLimitConstraints())
+    fixed = frozenset(target.quantity for target, treatment in problem.controls.items()
+                      if target.family == ElementType.VOLTAGE_SOURCE_CONVERTER and isinstance(treatment, Fixed))
+    if fixed:
+        constraints.append(ConverterSetpointConstraints(fixed))
     return Translation(model_parameters, variable_bounds, constraints,
                        ProblemCostFunction(problem.controls, problem.cost_function))
 

@@ -6,9 +6,11 @@
 #
 """The translator builds exactly the objective of a problem.
 
-For each predefined problem, the objective is that of the legacy mode it reproduces. The legacy cost functions serve
-as oracles, with weights other than 1 where they accept some. Problems without a legacy equivalent are checked by
-linearity: the objective of a problem is the sum of the objectives of its parts.
+For each predefined problem, the objective is that of the legacy mode it reproduces, except for loadflow(): its
+objective is that of the legacy mode without the penalties of the voltage source converters, whose setpoints are now
+held by equalities. The legacy cost functions serve as oracles, with weights other than 1 where they accept some.
+Problems without a legacy equivalent are checked by linearity: the objective of a problem is the sum of the
+objectives of its parts.
 
 The objectives are compared as polynomials in canonical form (terms merged and sorted, zero terms dropped),
 coefficient by coefficient, constant included. The comparison does not depend on the order of the terms nor on the
@@ -60,7 +62,6 @@ NETWORKS = [pp.network.create_ieee14,
             create_ac_dc_bipolar_with_voltage_regulator_on]
 
 PREDEFINED_PROBLEMS_AND_LEGACY_COSTS: list[tuple[Callable[[], OpfProblem], Callable[[], CostFunction]]] = [
-    (predefined_problems.loadflow, MinimizeAgainstReferenceCostFunction),
     (predefined_problems.redispatching, lambda: RedispatchingCostFunction(1.0, 1.0, 1.0)),
     (predefined_problems.acdc, MinimizeDcLossesFunction),
 ]
@@ -96,7 +97,7 @@ def assert_same_polynomial(actual: poi.ExprBuilder, expected: poi.ExprBuilder) -
 
 @pytest.mark.parametrize('create_network', NETWORKS, ids=lambda f: f.__name__)
 @pytest.mark.parametrize('create_problem, create_legacy_cost', PREDEFINED_PROBLEMS_AND_LEGACY_COSTS,
-                         ids=['loadflow', 'redispatching', 'acdc'])
+                         ids=['redispatching', 'acdc'])
 def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_network, create_problem,
                                                                     create_legacy_cost):
     problem = create_problem()
@@ -110,14 +111,15 @@ def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_networ
                                create_legacy_cost().create(network_cache, variable_context))
 
 
-CONVERTER_DC_VOLTAGE = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)
-CONVERTER_REACTIVE_POWER = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)
+CONV_P = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)
+CONV_DC_V = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)
+CONV_V = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.VOLTAGE)
+CONV_Q = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)
 
 CONTROL_TARGETS = [Target(family, quantity)
                    for family in (ElementType.GENERATOR, ElementType.BATTERY, ElementType.VSC_CONVERTER_STATION,
                                   ElementType.VOLTAGE_SOURCE_CONVERTER)
-                   for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)] + [CONVERTER_DC_VOLTAGE,
-                                                                               CONVERTER_REACTIVE_POWER]
+                   for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)] + [CONV_DC_V, CONV_Q]
 
 
 def objective(problem: OpfProblem, network_cache: NetworkCache, variable_context: VariableContext) -> poi.ExprBuilder:
@@ -130,6 +132,18 @@ def sum_of(*expressions: poi.ExprBuilder) -> poi.ExprBuilder:
     for expression in expressions:
         total += expression
     return total
+
+
+@pytest.mark.parametrize('create_network', NETWORKS, ids=lambda f: f.__name__)
+def test_objective_of_loadflow_is_the_legacy_objective_without_the_converter_penalties(create_network):
+    with NetworkCache(create_network()) as cache:
+        ctx = VariableContext.build(cache, create_model(SolverType.IPOPT, {}))
+        converter_penalties = OpfProblem(controls={CONV_P: Penalized(quadratic=1.0),
+                                                   CONV_V: Penalized(quadratic=1.0)})
+
+        assert_same_polynomial(sum_of(objective(predefined_problems.loadflow(), cache, ctx),
+                                      objective(converter_penalties, cache, ctx)),
+                               MinimizeAgainstReferenceCostFunction().create(cache, ctx))
 
 
 def penalized_redispatching(p_linear: float, p_quadratic: float, v_quadratic: float) -> OpfProblem:
@@ -175,6 +189,8 @@ def test_objective_adds_the_cost_function_to_the_penalties(create_network):
     with NetworkCache(create_network()) as network_cache:
         variable_context = VariableContext.build(network_cache, create_model(SolverType.IPOPT, {}))
         problem = predefined_problems.loadflow()
+        problem.controls[CONV_P] = Penalized(quadratic=1.0)
+        problem.controls[CONV_V] = Penalized(quadratic=1.0)
         problem.cost_function = MinimizeDcLossesFunction()
 
         assert_same_polynomial(objective(problem, network_cache, variable_context),
@@ -209,7 +225,7 @@ def test_dc_voltage_penalty_is_the_deviation_of_v_dc_converters_from_target_v_dc
                 penalized_converters += 1
         assert penalized_converters > 0
 
-        assert_same_polynomial(objective(OpfProblem(controls={CONVERTER_DC_VOLTAGE: CONVERTER_PENALTY}),
+        assert_same_polynomial(objective(OpfProblem(controls={CONV_DC_V: CONVERTER_PENALTY}),
                                          network_cache, variable_context),
                                expected)
 
@@ -230,7 +246,7 @@ def test_reactive_power_penalty_is_the_deviation_of_converters_without_voltage_r
                 penalized_converters += 1
         assert penalized_converters > 0
 
-        assert_same_polynomial(objective(OpfProblem(controls={CONVERTER_REACTIVE_POWER: CONVERTER_PENALTY}),
+        assert_same_polynomial(objective(OpfProblem(controls={CONV_Q: CONVERTER_PENALTY}),
                                          network_cache, variable_context),
                                expected)
 

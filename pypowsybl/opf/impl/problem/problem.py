@@ -37,7 +37,8 @@ class NetworkModel:
 
 @dataclass
 class AcDcModel(NetworkModel):
-    """Full AC/DC network equations. Converter setpoint equalities are part of the model and always applied.
+    """Full AC/DC network equations. The setpoints of voltage source converters are not part of the model: the
+    controls of the problem hold them (see ``Fixed``).
 
     Attributes:
         twt_split_shunt_admittance: Whether to split the shunt admittance of transformers between both sides.
@@ -54,8 +55,8 @@ class OpfProblem:
 
     Attributes:
         cost_function: What is minimized besides the control penalties, or None.
-        controls: Treatment of each control, ``Penalized`` or ``Variable``, keyed by its target. A control missing
-            from this dictionary is free, as with ``Variable``.
+        controls: Treatment of each control, ``Penalized``, ``Variable`` or ``Fixed`` (voltage source converters
+            only), keyed by its target. A control missing from this dictionary is free, as with ``Variable``.
         limits: Optional limits enforced, and fallbacks for limits the network does not give.
         model: Network equations solved.
     """

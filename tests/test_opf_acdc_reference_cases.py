@@ -15,6 +15,7 @@ from pypowsybl.opf.impl.bounds.slack_bus_angle_bounds import SlackBusAngleBounds
 from pypowsybl.opf.impl.bounds.transformer_3w_middle_voltage_bounds import Transformer3wMiddleVoltageBounds
 from pypowsybl.opf.impl.bounds.voltage_source_converter_power_bounds import VoltageSourceConverterPowerBounds
 from pypowsybl.opf.impl.constraints.branch_flow_constraints import BranchFlowConstraints
+from pypowsybl.opf.impl.constraints.converter_setpoint_constraints import ConverterSetpointConstraints
 from pypowsybl.opf.impl.constraints.dc_current_balance_constraints import DcCurrentBalanceConstraints
 from pypowsybl.opf.impl.constraints.dc_ground_constraints import DcGroundConstraints
 from pypowsybl.opf.impl.constraints.dc_line_constraints import DcLineConstraints
@@ -29,6 +30,7 @@ from pypowsybl.opf.impl.model.model_parameters import ModelParameters, SolverTyp
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.model.variable_context import VariableContext
+from pypowsybl.opf.impl.target import Quantity
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -648,7 +650,9 @@ def _solve_with_minimize_dc_losses(network):
         variable_bounds = [BusVoltageBounds(), SlackBusAngleBounds(), GeneratorPowerBounds(),
                             VoltageSourceConverterPowerBounds(), DcNodeVoltageBounds(), DcLineCurrentBounds()]
         constraints = [BranchFlowConstraints(), PowerBalanceConstraints(), DcLineConstraints(), DcSwitchConstraints(),
-                       VoltageSourceConverterConstraints(), DcCurrentBalanceConstraints(), DcGroundConstraints()]
+                       VoltageSourceConverterConstraints(), DcCurrentBalanceConstraints(), DcGroundConstraints(),
+                       ConverterSetpointConstraints(frozenset({Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE,
+                                                               Quantity.VOLTAGE, Quantity.REACTIVE_POWER}))]
         model_parameters = ModelParameters(0.1, False, Bounds(0.8, 1.2), SolverType.IPOPT, {})
         opf_model = OpfModel.build(cache, model_parameters, variable_bounds, constraints, MinimizeDcLossesFunction())
         opf_model.model.optimize()
