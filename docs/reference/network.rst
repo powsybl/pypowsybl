@@ -313,6 +313,9 @@ A difference model needs the argument ``supersedes``.
    CgmesChangeExportKind
    UnsupportedChangeBehavior
 
+A receiver applies a difference model with :meth:`Network.update_from_file`, :meth:`Network.update_from_string`
+or :meth:`Network.update_from_binary_buffer`.
+
 
 Network elements extensions
 ---------------------------
@@ -375,6 +378,7 @@ I/O
    load_from_binary_buffer
    load_from_binary_buffers
    Network.update_from_file
+   Network.update_from_string
    Network.update_from_binary_buffer
    Network.update_from_binary_buffers
    Network.dump

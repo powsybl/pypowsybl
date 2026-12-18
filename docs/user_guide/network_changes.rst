@@ -276,3 +276,80 @@ one file ``<base name>_<profile>.xml`` for each profile. Today, the only support
 A later version can support more profiles. Then, an export without ``iidm.export.cgmes.profiles``
 writes more files, and needs ``supersedes`` for each of these profiles.
 Thus, a script that must always give the same files gives ``'iidm.export.cgmes.profiles': 'SSH'``.
+
+.. _network-changes-difference-import:
+
+Applying a difference model
+---------------------------
+
+A receiver applies a difference model with the update methods of the network:
+
+- :meth:`Network.update_from_file <pypowsybl.network.Network.update_from_file>`: the XML file of the difference.
+- :meth:`Network.update_from_string <pypowsybl.network.Network.update_from_string>`: the name and the content
+  of the XML file.
+- :meth:`Network.update_from_binary_buffer <pypowsybl.network.Network.update_from_binary_buffer>`: a zip file
+  with the XML file of the difference only, as :meth:`Network.save_to_binary_buffer <pypowsybl.network.Network.save_to_binary_buffer>` gives.
+
+These methods call ``Network.update`` of powsybl-core. The CGMES import of powsybl-core finds the difference model,
+reads it, and applies it to the network.
+
+In this example, the receiver has loaded the same CGMES model as the sender,
+and applies the difference of the previous section:
+
+.. doctest::
+
+    >>> receiver = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> receiver.update_from_file('/tmp/difference_SSH.xml')
+    >>> float(receiver.get_loads().loc['LD1', 'p0'])
+    90.0
+
+The same difference as a string:
+
+.. doctest::
+
+    >>> receiver = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> with open('/tmp/difference_SSH.xml', encoding='utf-8') as f:
+    ...     receiver.update_from_string('difference_SSH.xml', f.read())
+    >>> float(receiver.get_loads().loc['LD1', 'p0'])
+    90.0
+
+The checks of the update:
+
+- The data source must contain the file of one difference model only.
+  A difference with other CGMES files, two differences, or a difference in a zip inside the zip raise an error.
+- ``Supersedes`` of the difference must contain the id of the SSH model of the network.
+  Otherwise, the update raises an error.
+- Each reverse value of the difference must be equal to the value of the network.
+  Otherwise, the change is a conflict: the network is not in the state of the sender before the changes.
+- The difference must contain only the content that the difference export writes.
+  Other content is unsupported, for example a subject that the network does not know.
+
+The import parameter ``iidm.import.cgmes.difference-conflict-behavior`` tells what to do with a conflict
+and with unsupported content:
+
+- ``FAIL`` (default): raise an error. The network does not change.
+- ``IGNORE``: log a warning for each one. For a conflict, the update writes the forward values
+  over the current values of the network. For unsupported content, the update skips the subject
+  and applies the other subjects.
+
+The parameter does not apply to the other checks. For example, a wrong ``Supersedes`` always raises an error.
+The CGMES import documentation of powsybl-core, section "Difference model update", gives the details.
+
+.. code-block:: python
+
+    receiver.update_from_file('difference_SSH.xml',
+                              parameters={'iidm.import.cgmes.difference-conflict-behavior': 'IGNORE'})
+
+If the update raises an error, the network does not change: the update applies all the changes, or none.
+
+After the update, the SSH model of the network in the ``cgmesMetadataModels`` extension takes the id and the version
+of the difference. Thus the next difference to apply on this network must supersede the id of this difference:
+
+.. doctest::
+
+    >>> import re
+    >>> with open('/tmp/difference_SSH.xml', encoding='utf-8') as f:
+    ...     difference_id = re.search(r'<dm:DifferenceModel rdf:about="([^"]*)"', f.read()).group(1)
+    >>> models = receiver.get_extensions('cgmesMetadataModels')
+    >>> models[models.cgmes_subset == 'STEADY_STATE_HYPOTHESIS'].index[0] == difference_id
+    True

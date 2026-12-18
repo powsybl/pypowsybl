@@ -185,6 +185,23 @@ class Network:  # pylint: disable=too-many-public-methods
                            [] if post_processors is None else post_processors,
                            None if report_node is None else report_node._report_node)
 
+    def update_from_string(self, file_name: str, file_content: str, parameters: Optional[Dict[str, str]] = None,
+                           post_processors: Optional[List[str]] = None, report_node: Optional[ReportNode] = None) -> None:
+        """
+        Updates a network from a string. File content should be in a supported format.
+
+        Args:
+           file_name:    file name (used to determine the format of the file)
+           file_content: file content
+           parameters:   a dictionary of import parameters (optional)
+           post_processors: a list of import post processors (optional, will be added to the ones defined by the platform config)
+           report_node: the reporter to be used to create an execution report, default is None (no report)
+        """
+        _pp.update_network_from_string(self._handle, file_name, file_content,
+                                       {} if parameters is None else parameters,
+                                       [] if post_processors is None else post_processors,
+                                       None if report_node is None else report_node._report_node)
+
     def update_from_binary_buffer(self, buffer: io.BytesIO, parameters: Optional[Dict[str, str]] = None,
                                   post_processors: Optional[List[str]] = None, report_node: Optional[ReportNode] = None) -> None:
         """
