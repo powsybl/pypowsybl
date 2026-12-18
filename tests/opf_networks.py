@@ -53,3 +53,40 @@ def create_two_converter_dc_network(mode_a: str, mode_b: str) -> Network:
             kwargs['target_p'] = 30.0
         n.create_voltage_source_converters(**kwargs)
     return n
+
+
+def create_multi_terminal_p_pcc_network() -> Network:
+    """Three AC islands A, B and C, each with a 400 kV bus and a generator regulating its voltage, linked by a meshed
+    bipolar DC system. The positive nodes dnAp, dnBp, dnCp and the negative nodes dnAn, dnBn, dnCn are each linked
+    in a triangle by DC lines of 0.5 ohm, and a DC ground sits on dnAn. A 100 MW load is on B and on C.
+
+    The three converters are in P_PCC mode, without AC voltage regulation and without losses, with target_q = 0 and
+    target_v_dc = 400 kV. convA and convC have an open power band [-200, 200] MW with target_p = 0; convB has a
+    closed band at 50 MW. No converter is in V_DC mode.
+    """
+    n = pp.network.create_empty()
+    for suffix in ['A', 'B', 'C']:
+        n.create_substations(id=f's{suffix}')
+        n.create_voltage_levels(id=f'vl{suffix}', substation_id=f's{suffix}', topology_kind='BUS_BREAKER',
+                                nominal_v=400.0)
+        n.create_buses(id=f'b{suffix}', voltage_level_id=f'vl{suffix}')
+        n.create_generators(id=f'g{suffix}', voltage_level_id=f'vl{suffix}', bus_id=f'b{suffix}', target_p=0.0,
+                            min_p=-500, max_p=500, target_v=400.0, voltage_regulator_on=True)
+        for pole in ['p', 'n']:
+            n.create_dc_nodes(id=f'dn{suffix}{pole}', nominal_v=400.0)
+    for suffix in ['B', 'C']:
+        n.create_loads(id=f'l{suffix}', voltage_level_id=f'vl{suffix}', bus_id=f'b{suffix}', p0=100.0, q0=0.0)
+    for pole in ['p', 'n']:
+        for side1, side2 in [('A', 'B'), ('B', 'C'), ('C', 'A')]:
+            n.create_dc_lines(id=f'dl{side1}{side2}{pole}', dc_node1_id=f'dn{side1}{pole}',
+                              dc_node2_id=f'dn{side2}{pole}', r=0.5)
+    n.create_dc_grounds(id='dg', r=0.0, dc_node_id='dnAn')
+    for suffix, min_p, max_p, target_p in [('A', -200.0, 200.0, 0.0), ('B', 50.0, 50.0, 50.0),
+                                           ('C', -200.0, 200.0, 0.0)]:
+        n.create_voltage_source_converters(id=f'conv{suffix}', voltage_level_id=f'vl{suffix}', bus1_id=f'b{suffix}',
+                                           dc_node1_id=f'dn{suffix}p', dc_node2_id=f'dn{suffix}n',
+                                           voltage_regulator_on=False, control_mode='P_PCC', target_p=target_p,
+                                           min_p=min_p, max_p=max_p, target_q=0.0, target_v_dc=400.0,
+                                           idle_loss=0.0, switching_loss=0.0, resistive_loss=0.0,
+                                           dc_connected1=True, dc_connected2=True)
+    return n

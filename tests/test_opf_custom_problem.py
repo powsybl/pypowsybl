@@ -1,0 +1,132 @@
+# Copyright (c) 2026, SuperGrid Institute (http://www.supergrid-institute.com)
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+# SPDX-License-Identifier: MPL-2.0
+#
+"""Example of a custom OPF problem on a multi-terminal DC network.
+
+The example starts from a predefined problem and replaces what differs: it sets a cost function of its own, frees
+the active power of the converters within their band, removes a check of the network that does not apply and adds
+one that does, then reads the solution in the network.
+
+All the converters of the network are in P_PCC mode, none in V_DC mode, and the converter model is the one of
+``AcDcModel``. The active power of a converter is free within [min_p, max_p]: a closed band holds it, an open band
+lets the converters share the DC losses.
+"""
+import platform
+
+import pyoptinterface as poi
+import pytest
+from pyoptinterface import ExprBuilder
+
+import pypowsybl as pp
+from pypowsybl.network import ElementType, Network
+from pypowsybl.opf import CostFunction, Fixed, OpfProblem, Quantity, Target, Variable, catalog
+from pypowsybl.opf.impl.acdc_network_validator import V_DC_CONVERTER_PER_DC_COMPONENT, get_dc_nodes_with_component
+from pypowsybl.opf.impl.model.network_cache import NetworkCache
+from pypowsybl.opf.impl.model.variable_context import VariableContext
+
+from opf_networks import create_multi_terminal_p_pcc_network
+
+if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
+    pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
+
+CONV_P = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)
+
+OPEN_POWER_BAND = 'A converter with an open power band per DC component'
+
+
+class DcLossesAndDcVoltageDeviation(CostFunction):
+    """Losses of the DC system, plus a quadratic penalty on the deviation of the DC voltage of every converter from
+    its target_v_dc, whatever its control mode.
+
+    The ``Penalized`` treatment of ``DC_VOLTAGE`` only applies to converters in V_DC mode, hence this cost function.
+
+    Args:
+        weight: Weight of the DC voltage deviation, in per unit.
+    """
+
+    def __init__(self, weight: float) -> None:
+        super().__init__('DC losses and DC voltage deviation')
+        self._weight = weight
+
+    def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
+        cost = poi.ExprBuilder()
+        # The AC power drawn by all the converters is what the DC system dissipates.
+        for conv_p_var in variable_context.conv_p_vars:
+            cost += conv_p_var
+        dc_nodes = network_cache.dc_nodes.index
+        for row in network_cache.voltage_source_converters.itertuples():
+            deviation = poi.ExprBuilder()
+            deviation += variable_context.v_dc_vars[dc_nodes.get_loc(row.dc_node1_id)]
+            deviation -= variable_context.v_dc_vars[dc_nodes.get_loc(row.dc_node2_id)]
+            deviation -= row.target_v_dc
+            cost += self._weight * deviation * deviation
+        return cost
+
+
+def dc_components_have_an_open_power_band(network: Network, problem: OpfProblem) -> None:
+    """The active power of the converters is a control, and every DC component that has a converter has one whose
+    band is open (min_p < max_p), to balance the losses of the component.
+
+    Raises:
+        ValueError: If the active power of the converters is ``Fixed``, or a DC component has converters whose
+            bands are all closed.
+    """
+    if isinstance(problem.controls.get(CONV_P), Fixed):
+        raise ValueError(f'{OPEN_POWER_BAND}: the active power of the converters is Fixed')
+    dc_nodes_with_component = get_dc_nodes_with_component(network.get_dc_nodes(), network.get_dc_buses())
+    node_to_component = dc_nodes_with_component['dc_component'].dropna().to_dict()
+    components_with_a_converter = set()
+    components_with_an_open_band = set()
+    for converter in network.get_voltage_source_converters(attributes=['dc_node1_id', 'min_p', 'max_p']).itertuples():
+        component = node_to_component.get(converter.dc_node1_id)
+        if component is None:
+            continue
+        components_with_a_converter.add(component)
+        if converter.min_p < converter.max_p:
+            components_with_an_open_band.add(component)
+    closed_components = components_with_a_converter - components_with_an_open_band
+    if closed_components:
+        raise ValueError(f'{OPEN_POWER_BAND}: DC components have converters whose power bands are all closed: '
+                         f'{sorted(closed_components)}')
+
+
+def custom_problem() -> OpfProblem:
+    """DC loss minimization in which the converters share the losses within their power band, with the DC voltages
+    kept close to their targets."""
+    problem = catalog.dc_loss_minimization()
+    problem.cost_function = DcLossesAndDcVoltageDeviation(weight=10.0)
+    problem.controls[CONV_P] = Variable()  # within the band [min_p, max_p]
+    del problem.checks[V_DC_CONVERTER_PER_DC_COMPONENT]
+    problem.checks[OPEN_POWER_BAND] = dc_components_have_an_open_power_band
+    return problem
+
+
+def test_custom_problem_shares_the_dc_losses_between_converters_with_an_open_band():
+    network = create_multi_terminal_p_pcc_network()
+
+    result = pp.opf.run(network, custom_problem())
+
+    assert result.converged
+    converters = network.get_voltage_source_converters()
+    assert converters.loc['convB', 'p_ac'] == pytest.approx(50.0, abs=1e-3)
+    for conv_id in ('convA', 'convC'):
+        assert -200.0 - 1e-3 <= converters.loc[conv_id, 'p_ac'] <= 200.0 + 1e-3
+    assert converters['p_ac'].sum() > 0.0  # the converters draw the DC losses from the AC side
+    assert converters['target_v_dc'].tolist() == pytest.approx([400.0] * 3, rel=0.05)
+
+
+def test_custom_check_rejects_a_dc_component_whose_bands_are_all_closed():
+    network = create_multi_terminal_p_pcc_network()
+    network.update_voltage_source_converters(id=['convA', 'convC'], min_p=[0.0, 0.0], max_p=[0.0, 0.0],
+                                             target_p=[0.0, 0.0])
+
+    with pytest.raises(ValueError, match=OPEN_POWER_BAND):
+        pp.opf.run(network, custom_problem())
+
+
+def test_the_predefined_problem_rejects_this_network():
+    with pytest.raises(ValueError, match=V_DC_CONVERTER_PER_DC_COMPONENT):
+        pp.opf.run(create_multi_terminal_p_pcc_network(), catalog.dc_loss_minimization())
