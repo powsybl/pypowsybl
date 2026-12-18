@@ -9,6 +9,7 @@ from pypowsybl._pypowsybl import ElementType
 from .impl.network import (
     Network,
 )
+from .impl.network_event_recorder import NetworkEventRecorder
 
 from .impl.svg import Svg
 from .impl.bus_breaker_topology import BusBreakerTopology
