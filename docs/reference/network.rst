@@ -301,6 +301,16 @@ A network event recorder records the creations, the removals and the changes of 
    NetworkEventRecorder.get_events
    NetworkEventRecorder.reset
 
+The export of the recorded changes uses :meth:`Network.save`, :meth:`Network.save_to_string` and
+:meth:`Network.save_to_binary_buffer` with a recorder.
+
+.. autosummary::
+   :toctree: api/
+   :nosignatures:
+
+   CgmesChangeExportKind
+   UnsupportedChangeBehavior
+
 
 Network elements extensions
 ---------------------------

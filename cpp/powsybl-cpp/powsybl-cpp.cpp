@@ -793,6 +793,40 @@ void resetNetworkEventRecorder(const JavaHandle& recorder) {
     PowsyblCaller::get()->callJava<>(::resetNetworkEventRecorder, recorder);
 }
 
+void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
+                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters) {
+    std::vector<std::string> parameterNames;
+    std::vector<std::string> parameterValues;
+    parameterNames.reserve(parameters.size());
+    parameterValues.reserve(parameters.size());
+    for (std::pair<std::string, std::string> p : parameters) {
+        parameterNames.push_back(p.first);
+        parameterValues.push_back(p.second);
+    }
+    ToCharPtrPtr parameterNamesPtr(parameterNames);
+    ToCharPtrPtr parameterValuesPtr(parameterValues);
+    PowsyblCaller::get()->callJava(::saveNetworkChanges, network, recorder, (char*) file.data(), (char*) kind.data(),
+                (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
+                parameterValuesPtr.get(), parameterValues.size());
+}
+
+std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
+                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters) {
+    std::vector<std::string> parameterNames;
+    std::vector<std::string> parameterValues;
+    parameterNames.reserve(parameters.size());
+    parameterValues.reserve(parameters.size());
+    for (std::pair<std::string, std::string> p : parameters) {
+        parameterNames.push_back(p.first);
+        parameterValues.push_back(p.second);
+    }
+    ToCharPtrPtr parameterNamesPtr(parameterNames);
+    ToCharPtrPtr parameterValuesPtr(parameterValues);
+    return toString(PowsyblCaller::get()->callJava<char*>(::saveNetworkChangesToString, network, recorder, (char*) kind.data(),
+             (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
+             parameterValuesPtr.get(), parameterValues.size()));
+}
+
 void applySolvedValues(const JavaHandle& network) {
     PowsyblCaller::get()->callJava(::applySolvedValues, network);
 }
