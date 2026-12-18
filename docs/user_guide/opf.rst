@@ -161,9 +161,6 @@ Like the rest of the problem, the cost function is deep copied when the run star
 needs from large objects, such as a network, when building it, rather than keeping a reference to them, which would
 be copied at each run.
 
-A cost function can also override ``priced``, to declare the targets it puts a value on. It is not used yet: it is
-reserved for checks run before the solve.
-
 
 Solver
 ------

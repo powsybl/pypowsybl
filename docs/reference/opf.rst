@@ -55,7 +55,6 @@ Describing a problem
    :nosignatures:
 
     CostFunction.create
-    CostFunction.priced
 
 Controls and limits are keyed by a target, whose quantity is one of:
 

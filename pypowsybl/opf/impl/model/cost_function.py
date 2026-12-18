@@ -12,7 +12,6 @@ from pyoptinterface import ExprBuilder
 
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.target import Target
 
 
 class CostFunction(ABC):
@@ -49,16 +48,3 @@ class CostFunction(ABC):
         Returns:
             A linear or quadratic pyoptinterface expression.
         """
-
-    def priced(self) -> Optional[set[Target]]:
-        """Declare what this cost function puts a value on.
-
-        This declaration is reserved for checks run before the solve, which are not yet implemented.
-
-        For instance, a cost function that minimizes the active power of generators returns
-        ``{Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)}``.
-
-        Returns:
-            The targets valued by this cost function, or None if unknown.
-        """
-        return None

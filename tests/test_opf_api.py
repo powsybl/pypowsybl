@@ -44,9 +44,6 @@ class MinimizeTotalGeneration(CostFunction):
                 cost -= variable_context.gen_p_vars[gen_num]
         return cost
 
-    def priced(self) -> set[Target]:
-        return {GEN_P}
-
 
 @pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.acdc])
 def test_predefined_problem_is_a_new_instance(factory):
