@@ -33,9 +33,28 @@ Options:
 - `PYTHON=<interpreter>` to select the Python used for the build (default: `python3`).
 - `PGO_PROFILE=<file.iprof>` to skip the first two steps and build directly with an existing profile.
 - `BDIST_WHEEL_ARGS="..."` to forward extra arguments to `setup.py bdist_wheel`.
-- Any other argument is forwarded to the workload, for example `--iterations 10` or
-  `--cases /path/to/real_grid.zip` to add your own CGMES files to the training set (recommended,
-  the bundled test cases are small).
+
+## The training workload
+
+Code that the training workload does not run gets no profile, and the compiler optimizes it less:
+the workload has to cover what users run, in proportion to how much they run it. It is made of one
+scenario per typical use (`scenarios.py`):
+
+| Scenario | What it runs | Share of the work |
+|---|---|---|
+| `parsing` | CGMES import of a CGM and of single models, CGMES export, XIIDM / binary IIDM / JIIDM, in-memory buffers, UCTE import and export, MATPOWER and PSS/E round trips | ~30% |
+| `inspection` | network dataframes, topologies, extensions, variants, updates (injections, boundary lines, transformer taps, switches) and what-if load flows, single line diagrams | ~10% |
+| `security` | AC and DC load flows with several parameter sets, AC security analyses (branch, generator and busbar contingencies, operator strategies, all branches and voltage levels monitored), DC security analysis; reading limit violations and the dense branch and bus results | ~30% |
+| `sensitivity` | DC sensitivities (generators, PSTs, country zones, with contingencies), AC sensitivity, flow decomposition | ~13% |
+| `rao` | search tree and fast RAO on a CRAC made for the training grid, the bundled UCTE cases (loop flows, curative, costly) | ~17% |
+
+Most of the work is done on the **RELICAP** common grid model, published by powsybl-core with its CGMES
+test data (`ReliCapGridCatalog.nineRealms()`). The `prepare` step reads the RELICAP files
+from the `powsybl-cgmes-conformity` jar, a dependency of the Java build, in the Maven local repository
+(`$MAVEN_REPO_LOCAL`, then `~/.m2/repository`). It gives a country to each TSO, widens
+the reactive limits that the solved state does not respect (with them, the load flow does not converge),
+and writes a CRAC for the grid. Bus/breaker data (UCTE, MATPOWER, PSS/E) is also added. 
+
 
 ## Continuous integration
 
@@ -50,13 +69,15 @@ roughly doubles the native image build time. This is why no PGO build is perform
 # 1. instrumented build
 PYPOWSYBL_PGO_INSTRUMENT=ON pip install .
 
-# 2. collect a profile (run from outside the sources so that the installed package is used)
-cd /tmp
+# 2. collect a profile (run from outside the sources so that the installed package is used; the workload
+#    writes its files in the current directory)
+mkdir /tmp/pgo-workload && cd /tmp/pgo-workload
 PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 python <path to pypowsybl>/tools/pgo/workload.py
-# -> /tmp/default.iprof
+# -> /tmp/pgo-workload/default.iprof
 
 # 3. optimized build
-PYPOWSYBL_PGO_PROFILES=/tmp/default.iprof pip install .
+cd <path to pypowsybl>
+PYPOWSYBL_PGO_PROFILES=/tmp/pgo-workload/default.iprof pip install .
 ```
 
 ## Notes

@@ -9,13 +9,13 @@
 #
 # Builds a profile-guided optimized (PGO) pypowsybl wheel in three steps:
 #   1. build a PGO instrumented wheel and install it,
-#   2. run the training workload (CGMES import + load flow) to collect a profile,
+#   2. run the training workload (see workload.py) to collect a profile,
 #   3. build the final wheel with the collected profile.
 #
 # Requirements: Oracle GraalVM in JAVA_HOME (PGO is not available in GraalVM Community Edition),
 # and a Python environment with the build requirements installed (pip install -r requirements.txt).
 #
-# Usage: tools/pgo/build_pgo.sh [extra args for the workload, e.g. --iterations 10]
+# Usage: tools/pgo/build_pgo.sh
 #
 # Environment variables:
 #   PYTHON            Python interpreter to use (default: python3)
@@ -62,7 +62,7 @@ if [ -z "${PGO_PROFILE:-}" ]; then
     # dedicated directory, which also ensures the installed (instrumented) package is imported, not the sources.
     WORKLOAD_DIR="$PGO_WORK_DIR/workload"
     rm -rf "$WORKLOAD_DIR" && mkdir -p "$WORKLOAD_DIR"
-    (cd "$WORKLOAD_DIR" && PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 "$PYTHON" "$REPO_DIR/tools/pgo/workload.py" "$@")
+    (cd "$WORKLOAD_DIR" && PYPOWSYBL_RUN_SHUTDOWN_HOOKS=1 "$PYTHON" "$REPO_DIR/tools/pgo/workload.py")
     if [ ! -s "$WORKLOAD_DIR/default.iprof" ]; then
         echo "The training workload did not produce $WORKLOAD_DIR/default.iprof" >&2
         exit 1
