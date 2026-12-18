@@ -23,6 +23,8 @@ def run(network: Network,
     """Run an optimal power flow on the provided network.
 
     The run works on copies of the problem and the parameters, taken when it starts. Settings are immutable.
+    The checks of the problem run before the solve, on the network and the copy of the problem; the first exception
+    raised stops the run and leaves the network unchanged.
 
     Args:
         network: The network on which to solve the optimal power flow.
@@ -40,6 +42,8 @@ def run(network: Network,
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
 
     translation = translate(problem, parameters)
+    for check in problem.checks.values():
+        check(network, problem)
     outcome = solve(network, translation, settings.write_back)
 
     return OpfResult(converged=is_converged(outcome.status),

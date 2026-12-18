@@ -15,6 +15,7 @@ import pypowsybl as pp
 from pypowsybl.network import ElementType
 from pypowsybl.opf import (CostFunction, Fixed, NetworkModel, OptimalPowerFlowMode, OptimalPowerFlowParameters,
                            Penalized, Quantity, Settings, Target, Variable, WriteBack, catalog)
+from pypowsybl.opf.impl.acdc_network_validator import DEFAULT_CHECKS
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
@@ -48,8 +49,9 @@ class MinimizeTotalGeneration(CostFunction):
 @pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.dc_loss_minimization])
 def test_predefined_problem_is_a_new_instance(factory):
     """Each call to the factory of a predefined problem returns an independent instance: mutating one problem does not
-    alter the next one built.
+    alter the next one built, nor the default checks.
     """
+    default_titles = list(DEFAULT_CHECKS)
     reference = factory()
     problem = factory()
     assert problem is not reference
@@ -58,10 +60,14 @@ def test_predefined_problem_is_a_new_instance(factory):
     problem.limits.enforced.add(Target(ElementType.LINE, Quantity.VOLTAGE))
     problem.limits.reactive_bounds_reduction = 0.3
     problem.model.twt_split_shunt_admittance = True
+    del problem.checks[next(iter(problem.checks))]
+    problem.checks['Client check'] = lambda network, opf_problem: None
     other = factory()
     assert other.controls == reference.controls
     assert other.limits == reference.limits
     assert other.model == reference.model
+    assert other.checks == reference.checks
+    assert list(DEFAULT_CHECKS) == default_titles
 
 
 def test_loadflow_problem_converges():

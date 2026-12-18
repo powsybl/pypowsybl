@@ -16,7 +16,6 @@ from pypowsybl.network import Network
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.network_statistics import NetworkStatistics
-from pypowsybl.opf.impl.acdc_network_validator import validate_acdc_network
 from pypowsybl.opf.impl.settings import WriteBack
 from pypowsybl.opf.impl.translator import Translation
 logger = logging.getLogger(__name__)
@@ -35,8 +34,6 @@ def is_converged(status: poi.TerminationStatusCode) -> bool:
 def solve(network: Network, translation: Translation, write_back: WriteBack) -> SolveOutcome:
     """Build the optimization model of a translated problem, solve it, and write the solution back to the
     network as the write back rule says."""
-    validate_acdc_network(network)
-
     with NetworkCache(network) as network_cache:
         model_parameters = translation.model_parameters
         opf_model = OpfModel.build(network_cache, model_parameters, translation.variable_bounds,

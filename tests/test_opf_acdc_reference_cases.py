@@ -7,6 +7,8 @@ import pytest
 
 import pypowsybl as pp
 import pypowsybl.opf as opf
+from pypowsybl.opf import catalog
+from pypowsybl.opf.impl.acdc_network_validator import DC_COMPONENTS_GROUNDED
 from pypowsybl.opf.impl.bounds.bus_voltage_bounds import BusVoltageBounds
 from pypowsybl.opf.impl.bounds.dc_line_current_bounds import DcLineCurrentBounds
 from pypowsybl.opf.impl.bounds.dc_node_voltage_bounds import DcNodeVoltageBounds
@@ -31,6 +33,8 @@ from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 from pypowsybl.opf.impl.target import Quantity
+
+from opf_networks import create_two_converter_dc_network
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -575,41 +579,11 @@ def test_slack_bus_angle_bounds_does_not_crash_on_zero_ac_buses():
     assert len(cache.buses) == 0
 
 
-def _build_two_converter_dc_network(convA_mode="V_DC", convB_mode="V_DC"):
-    n = pp.network.create_empty()
-    n.create_substations(id='sA')
-    n.create_substations(id='sB')
-    n.create_voltage_levels(id='vlA', substation_id='sA', topology_kind='BUS_BREAKER', nominal_v=400.0)
-    n.create_voltage_levels(id='vlB', substation_id='sB', topology_kind='BUS_BREAKER', nominal_v=400.0)
-    n.create_buses(id='bA', voltage_level_id='vlA')
-    n.create_buses(id='bB', voltage_level_id='vlB')
-    n.create_generators(id='gA', voltage_level_id='vlA', bus_id='bA', target_p=0.0, min_p=-500, max_p=500,
-                         target_v=400.0, voltage_regulator_on=True)
-    n.create_generators(id='gB', voltage_level_id='vlB', bus_id='bB', target_p=0.0, min_p=-500, max_p=500,
-                         target_v=400.0, voltage_regulator_on=True)
-    for node in ['dnAp', 'dnAn', 'dnBp', 'dnBn']:
-        n.create_dc_nodes(id=node, nominal_v=400.0)
-    n.create_dc_lines(id='dlP', dc_node1_id='dnAp', dc_node2_id='dnBp', r=0.5)
-    n.create_dc_lines(id='dlN', dc_node1_id='dnAn', dc_node2_id='dnBn', r=0.5)
-    n.create_dc_grounds(id='dg', r=0.0, dc_node_id='dnAn')
-    for suffix, mode in [('A', convA_mode), ('B', convB_mode)]:
-        kwargs = dict(id=f'conv{suffix}', voltage_level_id=f'vl{suffix}', bus1_id=f'b{suffix}',
-                      dc_node1_id=f'dn{suffix}p', dc_node2_id=f'dn{suffix}n', voltage_regulator_on=False,
-                      control_mode=mode, target_q=0.0, idle_loss=0.0, switching_loss=0.0, resistive_loss=0.0,
-                      dc_connected1=True, dc_connected2=True)
-        if mode == 'V_DC':
-            kwargs['target_v_dc'] = 400.0
-        else:
-            kwargs['target_p'] = 30.0
-        n.create_voltage_source_converters(**kwargs)
-    return n
-
-
 def test_disconnected_dc_line_is_excluded_from_the_solve():
     """dnBp's only path to the rest of the network is dlP; excluding it forces converter B's
     current to 0 there, which its fixed P_PCC target of 30 MW cannot satisfy - infeasible, not a
     silently unchanged answer."""
-    network = _build_two_converter_dc_network(convA_mode="V_DC", convB_mode="P_PCC")
+    network = create_two_converter_dc_network('V_DC', 'P_PCC')
     assert opf.run_ac(network)
 
     network.update_dc_lines(id='dlP', connected1=False)
@@ -617,28 +591,24 @@ def test_disconnected_dc_line_is_excluded_from_the_solve():
 
 
 def test_disconnected_dc_ground_no_longer_pins_voltage():
-    """A disconnected DcGround no longer anchors its node's absolute voltage to 0. The validator
-    already rejects a component left with no connected ground at all,
-    so this patches it out to isolate the constraint-level behaviour it would otherwise mask."""
-    import pypowsybl.opf.impl.solve as opf_solve
-    network = _build_two_converter_dc_network(convA_mode="V_DC", convB_mode="P_PCC")
+    """A disconnected DcGround no longer anchors its node's absolute voltage to 0. The predefined
+    problems reject a component left with no connected ground at all, so this removes that check to
+    isolate the constraint-level behaviour it would otherwise mask."""
+    network = create_two_converter_dc_network('V_DC', 'P_PCC')
     opf.run_ac(network)
     assert network.get_dc_nodes().loc['dnAn', 'v'] == pytest.approx(0.0, abs=ATOL_KV)
 
     network.update_dc_grounds(id='dg', connected=False)
-    original_validate = opf_solve.validate_acdc_network
-    opf_solve.validate_acdc_network = lambda n: None
-    try:
-        assert opf.run_ac(network)
-    finally:
-        opf_solve.validate_acdc_network = original_validate
+    problem = catalog.loadflow()
+    del problem.checks[DC_COMPONENTS_GROUNDED]
+    assert opf.run(network, problem).converged
     assert network.get_dc_nodes().loc['dnAn', 'v'] != pytest.approx(0.0, abs=ATOL_KV)
 
 
 def test_acdc_mode_loss_objective_handles_a_disconnected_dc_line():
     """The DC-losses objective must skip an open line's current variable, not index it by raw
     position among all DC lines."""
-    network = _build_two_converter_dc_network()
+    network = create_two_converter_dc_network('V_DC', 'V_DC')
     network.update_dc_lines(id='dlP', connected1=False)
     assert opf.run_ac(network, opf.OptimalPowerFlowParameters(mode=opf.OptimalPowerFlowMode.ACDC))
 
@@ -663,7 +633,7 @@ def test_loss_objective_is_resistance_weighted_and_includes_converter_losses():
     """The objective must equal the true physical DC loss - resistance-weighted line current
     squared, plus each converter's idle/switching/resistive loss - not an unweighted, line-only
     proxy. All figures are read in the same per-unit terms the solver itself uses."""
-    network = _build_two_converter_dc_network(convA_mode="V_DC", convB_mode="P_PCC")
+    network = create_two_converter_dc_network('V_DC', 'P_PCC')
     network.update_voltage_source_converters(id=['convA', 'convB'], idle_loss=[0.5, 0.5],
                                               switching_loss=[0.1, 0.1], resistive_loss=[0.2, 0.2])
 

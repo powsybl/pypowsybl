@@ -6,6 +6,7 @@
 #
 """Implementation of the predefined problems, exposed publicly by ``pypowsybl.opf.catalog``."""
 from pypowsybl._pypowsybl import ElementType
+from pypowsybl.opf.impl.acdc_network_validator import DEFAULT_CHECKS
 from pypowsybl.opf.impl.costs.minimize_dc_losses import MinimizeDcLossesFunction
 from pypowsybl.opf.impl.problem.controls import ControlTreatment, Fixed, Penalized, Variable
 from pypowsybl.opf.impl.problem.problem import Limits, OpfProblem
@@ -37,8 +38,8 @@ def _with_converter_setpoints_fixed(controls: dict[Target, ControlTreatment]) ->
 def loadflow() -> OpfProblem:
     """Problem that keeps every control as close as possible to its setpoint, with a quadratic penalty on the
     deviation. The setpoints of voltage source converters are held."""
-    return OpfProblem(controls=_with_converter_setpoints_fixed(
-        {target: Penalized(quadratic=1.0) for target in _UNIT_CONTROL_TARGETS}))
+    controls: dict[Target, ControlTreatment] = {target: Penalized(quadratic=1.0) for target in _UNIT_CONTROL_TARGETS}
+    return OpfProblem(controls=_with_converter_setpoints_fixed(controls), checks=dict(DEFAULT_CHECKS))
 
 
 def redispatching() -> OpfProblem:
@@ -50,12 +51,14 @@ def redispatching() -> OpfProblem:
         controls[Target(family, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
         controls[Target(family, Quantity.VOLTAGE)] = Penalized(quadratic=1.0)
     return OpfProblem(controls=_with_converter_setpoints_fixed(controls),
-                      limits=Limits(enforced={Target(ElementType.LINE, Quantity.CURRENT)}))
+                      limits=Limits(enforced={Target(ElementType.LINE, Quantity.CURRENT)}),
+                      checks=dict(DEFAULT_CHECKS))
 
 
 def dc_loss_minimization() -> OpfProblem:
     """Problem that minimizes the losses of the DC system. The setpoints of voltage source converters are held
     (``Fixed``); the other controls are free."""
+    controls: dict[Target, ControlTreatment] = {target: Variable() for target in _UNIT_CONTROL_TARGETS}
     return OpfProblem(cost_function=MinimizeDcLossesFunction(),
-                      controls=_with_converter_setpoints_fixed(
-                          {target: Variable() for target in _UNIT_CONTROL_TARGETS}))
+                      controls=_with_converter_setpoints_fixed(controls),
+                      checks=dict(DEFAULT_CHECKS))
