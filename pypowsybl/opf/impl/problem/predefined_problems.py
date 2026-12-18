@@ -23,9 +23,11 @@ _CONVERTER_SETPOINTS = [Target(ElementType.VOLTAGE_SOURCE_CONVERTER, quantity)
 
 # Each predefined problem reproduces exactly the objective and the limits of a mode of the legacy entry point run_ac,
 # which the documentation no longer presents: loadflow() is the LOADFLOW mode, redispatching() the REDISPATCHING mode
-# and acdc() the ACDC mode. The legacy modes held the setpoints of voltage source converters by equalities of the
-# model; the problems hold them by Fixed controls, which pose the same equalities. loadflow() thus drops the penalty
-# of these setpoints, which the equalities made zero at the solution.
+# and dc_loss_minimization() the ACDC mode. The latter no longer carries the name of its mode because that mode did
+# not treat the setpoints of voltage source converters as controls, whereas the problem declares them Fixed. The
+# legacy modes held these setpoints by equalities of the model; the problems hold them by Fixed controls, which pose
+# the same equalities. loadflow() thus drops the penalty of these setpoints, which the equalities made zero at the
+# solution.
 
 
 def _with_converter_setpoints_fixed(controls: dict[Target, ControlTreatment]) -> dict[Target, ControlTreatment]:
@@ -51,9 +53,9 @@ def redispatching() -> OpfProblem:
                       limits=Limits(enforced={Target(ElementType.LINE, Quantity.CURRENT)}))
 
 
-def acdc() -> OpfProblem:
-    """Problem that minimizes the losses of the DC system. The setpoints of voltage source converters are held; the
-    other controls are free."""
+def dc_loss_minimization() -> OpfProblem:
+    """Problem that minimizes the losses of the DC system. The setpoints of voltage source converters are held
+    (``Fixed``); the other controls are free."""
     return OpfProblem(cost_function=MinimizeDcLossesFunction(),
                       controls=_with_converter_setpoints_fixed(
                           {target: Variable() for target in _UNIT_CONTROL_TARGETS}))

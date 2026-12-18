@@ -5,6 +5,6 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 """Predefined problems. Each function assembles and returns a new ``OpfProblem``."""
-from .impl.problem.predefined_problems import acdc, loadflow, redispatching
+from .impl.problem.predefined_problems import dc_loss_minimization, loadflow, redispatching
 
-__all__ = ['loadflow', 'redispatching', 'acdc']
+__all__ = ['loadflow', 'redispatching', 'dc_loss_minimization']

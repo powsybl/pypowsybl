@@ -29,7 +29,7 @@ The ``catalog`` module builds predefined problems. Each call returns a new probl
 
     loadflow
     redispatching
-    acdc
+    dc_loss_minimization
 
 .. currentmodule:: pypowsybl.opf
 

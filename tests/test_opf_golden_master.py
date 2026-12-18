@@ -111,7 +111,7 @@ def _mode(mode: OptimalPowerFlowMode) -> Callable[[], OptimalPowerFlowParameters
 
 LOADFLOW = (_mode(OptimalPowerFlowMode.LOADFLOW), predefined_problems.loadflow)
 REDISPATCHING = (_mode(OptimalPowerFlowMode.REDISPATCHING), predefined_problems.redispatching)
-ACDC = (_mode(OptimalPowerFlowMode.ACDC), predefined_problems.acdc)
+ACDC = (_mode(OptimalPowerFlowMode.ACDC), predefined_problems.dc_loss_minimization)
 CUSTOM_REDISPATCHING = (custom_redispatching_parameters, custom_redispatching_problem)
 
 CASES = [

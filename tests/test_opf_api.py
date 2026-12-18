@@ -45,7 +45,7 @@ class MinimizeTotalGeneration(CostFunction):
         return cost
 
 
-@pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.acdc])
+@pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.dc_loss_minimization])
 def test_predefined_problem_is_a_new_instance(factory):
     """Each call to the factory of a predefined problem returns an independent instance: mutating one problem does not
     alter the next one built.
@@ -258,7 +258,7 @@ WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers'
 
 @pytest.mark.parametrize('create_network, problem', [
     (pp.network.create_ieee14, catalog.loadflow),
-    (pp.network.create_ac_dc_bipolar_network, catalog.acdc),
+    (pp.network.create_ac_dc_bipolar_network, catalog.dc_loss_minimization),
 ])
 def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
     """With write-back disabled, the run converges and the tables written by the OPF stay unchanged."""

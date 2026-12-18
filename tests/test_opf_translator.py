@@ -63,7 +63,7 @@ NETWORKS = [pp.network.create_ieee14,
 
 PREDEFINED_PROBLEMS_AND_LEGACY_COSTS: list[tuple[Callable[[], OpfProblem], Callable[[], CostFunction]]] = [
     (predefined_problems.redispatching, lambda: RedispatchingCostFunction(1.0, 1.0, 1.0)),
-    (predefined_problems.acdc, MinimizeDcLossesFunction),
+    (predefined_problems.dc_loss_minimization, MinimizeDcLossesFunction),
 ]
 
 
@@ -97,7 +97,7 @@ def assert_same_polynomial(actual: poi.ExprBuilder, expected: poi.ExprBuilder) -
 
 @pytest.mark.parametrize('create_network', NETWORKS, ids=lambda f: f.__name__)
 @pytest.mark.parametrize('create_problem, create_legacy_cost', PREDEFINED_PROBLEMS_AND_LEGACY_COSTS,
-                         ids=['redispatching', 'acdc'])
+                         ids=['redispatching', 'dc_loss_minimization'])
 def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_network, create_problem,
                                                                     create_legacy_cost):
     problem = create_problem()

@@ -20,7 +20,7 @@ _LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
 _PREDEFINED_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
     OptimalPowerFlowMode.LOADFLOW: predefined_problems.loadflow,
     OptimalPowerFlowMode.REDISPATCHING: predefined_problems.redispatching,
-    OptimalPowerFlowMode.ACDC: predefined_problems.acdc,
+    OptimalPowerFlowMode.ACDC: predefined_problems.dc_loss_minimization,
 }
 
 

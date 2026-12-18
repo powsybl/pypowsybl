@@ -69,8 +69,8 @@ before running it.
      - Keeps every control as close as possible to its setpoint, with a quadratic penalty on the deviation.
    * - ``catalog.redispatching()``
      - Enforces the permanent current limits of lines, at the lowest deviation of the active power and voltage of
-       generators and VSC converter stations from their setpoints.
-   * - ``catalog.acdc()``
+       generators and VSC converter stations from their setpoints. The controls of batteries are free.
+   * - ``catalog.dc_loss_minimization()``
      - Minimizes the losses of the DC system (see the AC/DC model overview below).
 
 All three problems hold the setpoints of voltage source converters (see :ref:`opf-converter-setpoints`).
@@ -158,8 +158,8 @@ converters in ``P_PCC`` mode and leaves those in ``V_DC`` mode free. Only conver
 control.
 
 The predefined problems hold the four setpoints with ``Fixed``. A problem built without the catalog leaves them free
-unless it declares them. For instance, to keep the DC voltage of the ``V_DC`` converters and optimize the active power
-of the others:
+unless it declares them. For instance, to keep the DC voltage of the ``V_DC`` converters and leave the active power
+of the others free:
 
 .. code-block:: python
 
