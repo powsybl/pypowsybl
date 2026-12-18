@@ -312,14 +312,17 @@ class Network:  # pylint: disable=too-many-public-methods
              recorder: Optional[NetworkEventRecorder] = None,
              kind: Optional[CgmesChangeExportKind] = None,
              unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
-             supersedes: Optional[Dict[str, List[str]]] = None) -> None:
+             supersedes: Optional[Dict[str, List[str]]] = None,
+             statements: Optional[DataFrame] = None,
+             reverse_statements: Optional[DataFrame] = None,
+             forward_statements: Optional[DataFrame] = None) -> None:
         """
         Save a network to a file using the specified format.
 
         Basic compression formats are also supported:
         for example if file name ends with '.gz', the resulting files will be gzipped.
 
-        With a recorder, the export writes the recorded changes instead of the network,
+        With a recorder or statements, the export writes the changes instead of the network,
         as one file ``<base name>_<profile>.xml`` for each profile.
         See :ref:`the export of the changes <network-changes-export>`.
 
@@ -328,14 +331,20 @@ class Network:  # pylint: disable=too-many-public-methods
             format:     format to save the network, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
             report_node:   the reporter to be used to create an execution report, default is None (no report).
-                        Not supported with a recorder
+                        Not supported with a recorder or statements
             recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
                         With a recorder, only the format ``CGMES`` is supported
-            kind:       the kind of export of the recorded changes. Required with a recorder
-            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+            kind:       the kind of export of the changes. Required with a recorder or statements
+            unsupported_change_behavior: what to do with a change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
             supersedes: for a difference, the ids of the superseded models of each profile,
                         for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
+            statements: the statements of a partial SSH, in place of a recorder. A dataframe with the columns
+                        ``subject``, ``predicate``, ``object`` and ``resource``, and one ``rdf:type`` row for each subject.
+                        Needs ``CgmesChangeExportKind.PARTIAL``
+            reverse_statements: the statements of a difference before the changes, in place of a recorder.
+                        The columns of ``statements``, with no ``rdf:type`` row. Needs ``CgmesChangeExportKind.DIFFERENCE``
+            forward_statements: the statements of a difference after the changes. Required with ``reverse_statements``
 
         Examples:
             Various usage examples:
@@ -350,17 +359,21 @@ class Network:  # pylint: disable=too-many-public-methods
                 network.save('out/difference', format='CGMES',
                              recorder=recorder, kind=CgmesChangeExportKind.DIFFERENCE,
                              supersedes={'SSH': [ssh_id]})  # writes out/difference_SSH.xml
+                network.save('out/partial', format='CGMES',
+                             statements=statements, kind=CgmesChangeExportKind.PARTIAL)
         """
         file = path_to_str(file)
         if parameters is None:
             parameters = {}
-        if recorder is None:
+        changes = self._changes_input(recorder, statements, reverse_statements, forward_statements)
+        if changes is None:
             self._check_no_changes_export(kind, supersedes)
             _pp.save_network(self._handle, file, format, parameters,
                              None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
-            _pp.save_network_changes(self._handle, recorder._handle, file,  # pylint: disable=protected-access
-                                     self._changes_export_kind(format, report_node, kind, supersedes),
+            _pp.save_network_changes(self._handle, *changes, file,
+                                     self._changes_export_kind(format, report_node, kind, supersedes, statements,
+                                                               reverse_statements, forward_statements),
                                      unsupported_change_behavior.value, parameters,
                                      *self._supersedes_lists(supersedes))
 
@@ -376,11 +389,14 @@ class Network:  # pylint: disable=too-many-public-methods
                        recorder: Optional[NetworkEventRecorder] = None,
                        kind: Optional[CgmesChangeExportKind] = None,
                        unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
-                       supersedes: Optional[Dict[str, List[str]]] = None) -> str:
+                       supersedes: Optional[Dict[str, List[str]]] = None,
+                       statements: Optional[DataFrame] = None,
+                       reverse_statements: Optional[DataFrame] = None,
+                       forward_statements: Optional[DataFrame] = None) -> str:
         """
         Save a network to a string using a specified format.
 
-        With a recorder, the export writes the recorded changes instead of the network.
+        With a recorder or statements, the export writes the changes instead of the network.
         The export must give one file only, thus one profile only.
         See :ref:`the export of the changes <network-changes-export>`.
 
@@ -388,27 +404,35 @@ class Network:  # pylint: disable=too-many-public-methods
             format:     format to export, only support mono file type, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
             report_node:   the reporter to be used to create an execution report, default is None (no report).
-                        Not supported with a recorder
+                        Not supported with a recorder or statements
             recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
                         With a recorder, only the format ``CGMES`` is supported
-            kind:       the kind of export of the recorded changes. Required with a recorder
-            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+            kind:       the kind of export of the changes. Required with a recorder or statements
+            unsupported_change_behavior: what to do with a change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
             supersedes: for a difference, the ids of the superseded models of each profile,
                         for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
+            statements: the statements of a partial SSH, in place of a recorder. A dataframe with the columns
+                        ``subject``, ``predicate``, ``object`` and ``resource``, and one ``rdf:type`` row for each subject.
+                        Needs ``CgmesChangeExportKind.PARTIAL``
+            reverse_statements: the statements of a difference before the changes, in place of a recorder.
+                        The columns of ``statements``, with no ``rdf:type`` row. Needs ``CgmesChangeExportKind.DIFFERENCE``
+            forward_statements: the statements of a difference after the changes. Required with ``reverse_statements``
 
         Returns:
-            A string representing this network, or its recorded changes
+            A string representing this network, or its changes
         """
         if parameters is None:
             parameters = {}
-        if recorder is None:
+        changes = self._changes_input(recorder, statements, reverse_statements, forward_statements)
+        if changes is None:
             self._check_no_changes_export(kind, supersedes)
             result = _pp.save_network_to_string(self._handle, format, parameters,
                                                 None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
-            result = _pp.save_network_changes_to_string(self._handle, recorder._handle,  # pylint: disable=protected-access
-                                                        self._changes_export_kind(format, report_node, kind, supersedes),
+            result = _pp.save_network_changes_to_string(self._handle, *changes,
+                                                        self._changes_export_kind(format, report_node, kind, supersedes, statements,
+                                                                                  reverse_statements, forward_statements),
                                                         unsupported_change_behavior.value, parameters,
                                                         *self._supersedes_lists(supersedes))
         return result
@@ -417,40 +441,51 @@ class Network:  # pylint: disable=too-many-public-methods
                               recorder: Optional[NetworkEventRecorder] = None,
                               kind: Optional[CgmesChangeExportKind] = None,
                               unsupported_change_behavior: UnsupportedChangeBehavior = UnsupportedChangeBehavior.FAIL,
-                              supersedes: Optional[Dict[str, List[str]]] = None) -> io.BytesIO:
+                              supersedes: Optional[Dict[str, List[str]]] = None,
+                              statements: Optional[DataFrame] = None,
+                              reverse_statements: Optional[DataFrame] = None,
+                              forward_statements: Optional[DataFrame] = None) -> io.BytesIO:
         """
         Save a network to a binary buffer using a specified format.
         In the current implementation, whatever the specified format is (so a format creating a single file or a format
         creating multiple files), the created binary buffer is a zip file.
 
-        With a recorder, the export writes the recorded changes instead of the network.
+        With a recorder or statements, the export writes the changes instead of the network.
         See :ref:`the export of the changes <network-changes-export>`.
 
         Args:
             format:     format to export, only support mono file type, defaults to 'XIIDM'
             parameters: a dictionary of export parameters
             report_node:   the reporter to be used to create an execution report, default is None (no report).
-                        Not supported with a recorder
+                        Not supported with a recorder or statements
             recorder:   the recorder of the changes to export. Without a recorder, the network is exported.
                         With a recorder, only the format ``CGMES`` is supported
-            kind:       the kind of export of the recorded changes. Required with a recorder
-            unsupported_change_behavior: what to do with a recorded change that the export cannot write,
+            kind:       the kind of export of the changes. Required with a recorder or statements
+            unsupported_change_behavior: what to do with a change that the export cannot write,
                         defaults to ``UnsupportedChangeBehavior.FAIL``
             supersedes: for a difference, the ids of the superseded models of each profile,
                         for example ``{'SSH': [ssh_id]}``. Required with ``CgmesChangeExportKind.DIFFERENCE``
+            statements: the statements of a partial SSH, in place of a recorder. A dataframe with the columns
+                        ``subject``, ``predicate``, ``object`` and ``resource``, and one ``rdf:type`` row for each subject.
+                        Needs ``CgmesChangeExportKind.PARTIAL``
+            reverse_statements: the statements of a difference before the changes, in place of a recorder.
+                        The columns of ``statements``, with no ``rdf:type`` row. Needs ``CgmesChangeExportKind.DIFFERENCE``
+            forward_statements: the statements of a difference after the changes. Required with ``reverse_statements``
 
         Returns:
-            A BytesIO data buffer representing this network, or its recorded changes
+            A BytesIO data buffer representing this network, or its changes
         """
         if parameters is None:
             parameters = {}
-        if recorder is None:
+        changes = self._changes_input(recorder, statements, reverse_statements, forward_statements)
+        if changes is None:
             self._check_no_changes_export(kind, supersedes)
             result = _pp.save_network_to_binary_buffer(self._handle, format, parameters,
                                                        None if report_node is None else report_node._report_node)  # pylint: disable=protected-access
         else:
-            result = _pp.save_network_changes_to_binary_buffer(self._handle, recorder._handle,  # pylint: disable=protected-access
-                                                               self._changes_export_kind(format, report_node, kind, supersedes),
+            result = _pp.save_network_changes_to_binary_buffer(self._handle, *changes,
+                                                               self._changes_export_kind(format, report_node, kind, supersedes, statements,
+                                                                                         reverse_statements, forward_statements),
                                                                unsupported_change_behavior.value, parameters,
                                                                *self._supersedes_lists(supersedes))
         return io.BytesIO(result)
@@ -458,25 +493,61 @@ class Network:  # pylint: disable=too-many-public-methods
     @staticmethod
     def _check_no_changes_export(kind: Optional[CgmesChangeExportKind], supersedes: Optional[Dict[str, List[str]]]) -> None:
         if kind is not None:
-            raise ValueError('The argument kind needs a recorder')
+            raise ValueError('The argument kind needs a recorder or statements')
         if supersedes is not None:
-            raise ValueError('The argument supersedes needs a recorder')
+            raise ValueError('The argument supersedes needs a recorder or statements')
 
     @staticmethod
     def _changes_export_kind(format: str, report_node: Optional[ReportNode], kind: Optional[CgmesChangeExportKind],
-                             supersedes: Optional[Dict[str, List[str]]]) -> str:
+                             supersedes: Optional[Dict[str, List[str]]], statements: Optional[DataFrame],
+                             reverse_statements: Optional[DataFrame], forward_statements: Optional[DataFrame]) -> str:
         """
-        Check the arguments of an export of the recorded changes, and give the name of the kind.
+        Check the arguments of an export of the changes, and give the name of the kind.
         """
         if format != 'CGMES':
-            raise ValueError(f'The export of the recorded changes supports the format CGMES only, not {format}')
+            raise ValueError(f'The export of the changes supports the format CGMES only, not {format}')
         if report_node is not None:
-            raise ValueError('The export of the recorded changes does not support a report node')
+            raise ValueError('The export of the changes does not support a report node')
         if kind is None:
-            raise ValueError('The export of the recorded changes needs a kind, for example CgmesChangeExportKind.PARTIAL')
+            raise ValueError('The export of the changes needs a kind, for example CgmesChangeExportKind.PARTIAL')
         if supersedes is not None and kind != CgmesChangeExportKind.DIFFERENCE:
             raise ValueError(f'The argument supersedes needs the kind CgmesChangeExportKind.DIFFERENCE, not {kind}')
+        if statements is not None and kind != CgmesChangeExportKind.PARTIAL:
+            raise ValueError(f'The argument statements needs the kind CgmesChangeExportKind.PARTIAL, not {kind}')
+        if (reverse_statements is not None or forward_statements is not None) and kind != CgmesChangeExportKind.DIFFERENCE:
+            raise ValueError(f'The arguments reverse_statements and forward_statements need the kind CgmesChangeExportKind.DIFFERENCE, not {kind}')
+        if (reverse_statements is None) != (forward_statements is None):
+            raise ValueError('The arguments reverse_statements and forward_statements must be given together')
         return kind.value
+
+    @staticmethod
+    def _changes_input(recorder: Optional[NetworkEventRecorder], statements: Optional[DataFrame],
+                       reverse_statements: Optional[DataFrame],
+                       forward_statements: Optional[DataFrame]) -> Optional[tuple[Optional[_pp.JavaHandle], Optional[_pp.JavaHandle],
+                                                                    Optional[_pp.JavaHandle], Optional[_pp.JavaHandle]]]:
+        """
+        The Java handles of the inputs of the changes: the recorder, the statements, the reverse and the forward statements.
+        None if no input is given. Each input that is not given has no handle.
+        """
+        inputs = (recorder, statements, reverse_statements, forward_statements)
+        changes = None
+        if any(i is not None for i in inputs):
+            changes = (None if recorder is None else recorder._handle,  # pylint: disable=protected-access
+                       Network._statements_handle(statements),
+                       Network._statements_handle(reverse_statements),
+                       Network._statements_handle(forward_statements))
+        return changes
+
+    @staticmethod
+    def _statements_handle(statements: Optional[DataFrame]) -> Optional[_pp.JavaHandle]:
+        """
+        A Java list of CGMES statements, in the order of the rows of the dataframe.
+        """
+        handle = None
+        if statements is not None:
+            handle = _pp.create_cgmes_statements(statements['subject'].tolist(), statements['predicate'].tolist(),
+                                                 statements['object'].tolist(), statements['resource'].astype(int).tolist())
+        return handle
 
     @staticmethod
     def _supersedes_lists(supersedes: Optional[Dict[str, List[str]]]) -> tuple[List[str], List[str]]:

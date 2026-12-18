@@ -709,11 +709,16 @@ SeriesArray* getNetworkEvents(const JavaHandle& recorder);
 
 void resetNetworkEventRecorder(const JavaHandle& recorder);
 
-void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
+JavaHandle createCgmesStatements(const std::vector<std::string>& subjects, const std::vector<std::string>& predicates,
+                                 const std::vector<std::string>& objects, const std::vector<int>& resources);
+
+void saveNetworkChanges(const JavaHandle& network, JavaHandle* recorder,
+                        JavaHandle* statements, JavaHandle* reverseStatements, JavaHandle* forwardStatements, const std::string& file, const std::string& kind,
                         const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
                         const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds);
 
-std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
+std::string saveNetworkChangesToString(const JavaHandle& network, JavaHandle* recorder,
+                                       JavaHandle* statements, JavaHandle* reverseStatements, JavaHandle* forwardStatements, const std::string& kind,
                                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
                                        const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds);
 

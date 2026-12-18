@@ -246,7 +246,7 @@ The argument ``supersedes``:
 - It is required with ``CgmesChangeExportKind.DIFFERENCE``. Without an id for a profile, the export raises an error
   and creates no file.
 - Each key is an exported profile. A key of a profile that is not exported raises an error.
-- With another kind, or without a recorder, ``supersedes`` raises an error.
+- With another kind, or without a recorder or statements, ``supersedes`` raises an error.
 
 Unsupported changes in a difference
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -277,6 +277,81 @@ A later version can support more profiles. Then, an export without ``iidm.export
 writes more files, and needs ``supersedes`` for each of these profiles.
 Thus, a script that must always give the same files gives ``'iidm.export.cgmes.profiles': 'SSH'``.
 
+.. _network-changes-statements:
+
+Exporting the changes of another tool
+-------------------------------------
+
+Another tool can give its changes as CGMES statements, in place of a recorder.
+Each statement is a row of a dataframe with these columns, the fields of the Java record ``CgmesStatement`` of powsybl-core:
+
+- ``subject``: the ``rdf:ID`` of the CGMES object, for example ``_LD1``.
+- ``predicate``: ``rdf:type`` for the class of the object, otherwise the name of the property, for example ``EnergyConsumer.p``.
+- ``object``: the value as it is written in the file: the class name, the text of a literal, or the IRI of a resource.
+- ``resource``: ``True`` if the object is a resource (the class, an enumeration value or a reference),
+  ``False`` if it is a literal.
+
+The export keeps the order of the rows. The other arguments and the export parameters are the same as with a recorder.
+A recorder and statements together raise an error: the export accepts only one input of the changes.
+
+Partial SSH file from statements
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Give the statements in the argument ``statements``, with the kind ``CgmesChangeExportKind.PARTIAL``.
+The export uses ``CgmesExportContext.setSshStatements`` of powsybl-core:
+
+- Each subject must have one ``rdf:type`` row, which gives its class. Otherwise, the export raises an error.
+- The file contains only the given properties, with no data of the network.
+  Thus, give all the SSH properties of each object, as the export of a recorder does.
+  The update of the receiver reads some properties together, for example ``p`` and ``q``,
+  and ignores the two values if one of them is missing.
+
+.. doctest::
+
+    >>> import pandas as pd
+    >>> sender = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> receiver = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> statements = pd.DataFrame([('_LD1', 'rdf:type', 'EnergyConsumer', True),
+    ...                            ('_LD1', 'EnergyConsumer.p', '90', False),
+    ...                            ('_LD1', 'EnergyConsumer.q', '10', False)],
+    ...                           columns=['subject', 'predicate', 'object', 'resource'])
+    >>> sender.save('/tmp/statements', format='CGMES', kind=CgmesChangeExportKind.PARTIAL, statements=statements)
+    >>> receiver.update_from_file('/tmp/statements_SSH.xml',
+    ...                           parameters={'iidm.import.cgmes.use-previous-values-during-update': 'true'})
+    >>> float(receiver.get_loads().loc['LD1', 'p0'])
+    90.0
+
+Difference model from statements
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Give the statements before the changes in ``reverse_statements``, and the statements after the changes
+in ``forward_statements``, with the kind ``CgmesChangeExportKind.DIFFERENCE`` and ``supersedes``.
+The export uses ``CgmesExportContext.setSshDifferenceStatements`` of powsybl-core:
+
+- The statements need no ``rdf:type`` row. The class of each subject comes from the network.
+- A property that the statements do not give gets the value of the network on the two sides.
+  Thus, the statements can give the changed properties only.
+- Each forward value must have its reverse value, and each reverse value its forward value.
+- An object that is the same before and after the changes is not in the difference.
+- The difference supports only the objects and the properties that the export of a recorder writes.
+  ``unsupported_change_behavior`` applies to the other content, for example a subject that the network does not know:
+  ``FAIL`` raises an error, and ``IGNORE`` leaves the subject out of the difference.
+
+.. doctest::
+
+    >>> sender = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> receiver = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> reverse = pd.DataFrame([('_LD1', 'EnergyConsumer.p', '80', False)],
+    ...                        columns=['subject', 'predicate', 'object', 'resource'])
+    >>> forward = pd.DataFrame([('_LD1', 'EnergyConsumer.p', '90', False)],
+    ...                        columns=['subject', 'predicate', 'object', 'resource'])
+    >>> difference = sender.save_to_string('CGMES', kind=CgmesChangeExportKind.DIFFERENCE,
+    ...                                    reverse_statements=reverse, forward_statements=forward,
+    ...                                    supersedes={'SSH': [ssh_id]})
+    >>> receiver.update_from_string('difference_SSH.xml', difference)
+    >>> float(receiver.get_loads().loc['LD1', 'p0'])
+    90.0
+
 .. _network-changes-difference-import:
 
 Applying a difference model
@@ -294,7 +369,7 @@ These methods call ``Network.update`` of powsybl-core. The CGMES import of powsy
 reads it, and applies it to the network.
 
 In this example, the receiver has loaded the same CGMES model as the sender,
-and applies the difference of the previous section:
+and applies the difference of :ref:`the difference export <network-changes-difference-export>`:
 
 .. doctest::
 

@@ -793,7 +793,18 @@ void resetNetworkEventRecorder(const JavaHandle& recorder) {
     PowsyblCaller::get()->callJava<>(::resetNetworkEventRecorder, recorder);
 }
 
-void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
+JavaHandle createCgmesStatements(const std::vector<std::string>& subjects, const std::vector<std::string>& predicates,
+                                 const std::vector<std::string>& objects, const std::vector<int>& resources) {
+    ToCharPtrPtr subjectsPtr(subjects);
+    ToCharPtrPtr predicatesPtr(predicates);
+    ToCharPtrPtr objectsPtr(objects);
+    ToIntPtr resourcesPtr(resources);
+    return PowsyblCaller::get()->callJava<JavaHandle>(::createCgmesStatements, subjectsPtr.get(), subjects.size(),
+                predicatesPtr.get(), predicates.size(), objectsPtr.get(), objects.size(), resourcesPtr.get(), resources.size());
+}
+
+void saveNetworkChanges(const JavaHandle& network, JavaHandle* recorder,
+                        JavaHandle* statements, JavaHandle* reverseStatements, JavaHandle* forwardStatements, const std::string& file, const std::string& kind,
                         const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
                         const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds) {
     std::vector<std::string> parameterNames;
@@ -808,13 +819,16 @@ void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, c
     ToCharPtrPtr parameterValuesPtr(parameterValues);
     ToCharPtrPtr supersedesProfilesPtr(supersedesProfiles);
     ToCharPtrPtr supersedesIdsPtr(supersedesIds);
-    PowsyblCaller::get()->callJava(::saveNetworkChanges, network, recorder, (char*) file.data(), (char*) kind.data(),
+    PowsyblCaller::get()->callJava(::saveNetworkChanges, network, (recorder == nullptr) ? nullptr : *recorder,
+                (statements == nullptr) ? nullptr : *statements, (reverseStatements == nullptr) ? nullptr : *reverseStatements,
+                (forwardStatements == nullptr) ? nullptr : *forwardStatements, (char*) file.data(), (char*) kind.data(),
                 (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
                 parameterValuesPtr.get(), parameterValues.size(), supersedesProfilesPtr.get(), supersedesProfiles.size(),
                 supersedesIdsPtr.get(), supersedesIds.size());
 }
 
-std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
+std::string saveNetworkChangesToString(const JavaHandle& network, JavaHandle* recorder,
+                                       JavaHandle* statements, JavaHandle* reverseStatements, JavaHandle* forwardStatements, const std::string& kind,
                                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
                                        const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds) {
     std::vector<std::string> parameterNames;
@@ -829,7 +843,9 @@ std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHand
     ToCharPtrPtr parameterValuesPtr(parameterValues);
     ToCharPtrPtr supersedesProfilesPtr(supersedesProfiles);
     ToCharPtrPtr supersedesIdsPtr(supersedesIds);
-    return toString(PowsyblCaller::get()->callJava<char*>(::saveNetworkChangesToString, network, recorder, (char*) kind.data(),
+    return toString(PowsyblCaller::get()->callJava<char*>(::saveNetworkChangesToString, network, (recorder == nullptr) ? nullptr : *recorder,
+                (statements == nullptr) ? nullptr : *statements, (reverseStatements == nullptr) ? nullptr : *reverseStatements,
+                (forwardStatements == nullptr) ? nullptr : *forwardStatements, (char*) kind.data(),
              (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
              parameterValuesPtr.get(), parameterValues.size(), supersedesProfilesPtr.get(), supersedesProfiles.size(),
              supersedesIdsPtr.get(), supersedesIds.size()));
