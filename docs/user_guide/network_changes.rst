@@ -172,3 +172,107 @@ Other limits:
 - A report node is not supported with a recorder.
 - :meth:`Network.save_to_binary_buffer <pypowsybl.network.Network.save_to_binary_buffer>` gives a zip file,
   as for the export of the network.
+
+.. _network-changes-difference-export:
+
+Exporting a difference model
+----------------------------
+
+A difference model (IEC 61970-552) contains the changes of the SSH data of the changed equipment.
+For each changed CGMES object, it gives the SSH data before the changes (the reverse differences)
+and after the changes (the forward differences).
+A receiver that has the SSH data before the changes applies the difference.
+
+The export of a difference uses the same methods as the export of a partial SSH file, with the kind
+``CgmesChangeExportKind.DIFFERENCE``. It uses the CGMES export of powsybl-core:
+``CgmesExportContext.setSshDifferenceEvents``, ``CgmesExport.initializeModelForExport``,
+``CgmesMetadataModel.addSupersedes`` and ``SteadyStateHypothesisExport.write``.
+
+A receiver applies a difference only on the model that it supersedes.
+Thus the export needs the argument ``supersedes``: the ids of the superseded models, for each profile.
+In this example, the difference supersedes the SSH model that the sender has loaded:
+
+.. doctest::
+
+    >>> sender = pp.network.load_from_binary_buffer(io.BytesIO(model))
+    >>> models = sender.get_extensions('cgmesMetadataModels')
+    >>> ssh_id = models[models.cgmes_subset == 'STEADY_STATE_HYPOTHESIS'].index[0]
+    >>> with sender.event_recorder() as recorder:
+    ...     sender.update_loads(id='LD1', p0=90.0)
+    >>> sender.save('/tmp/difference', format='CGMES', recorder=recorder, kind=CgmesChangeExportKind.DIFFERENCE,
+    ...             supersedes={'SSH': [ssh_id]},
+    ...             parameters={'iidm.export.cgmes.model-description': 'SSH difference'})
+
+The export writes the file ``/tmp/difference_SSH.xml``. It contains a ``dm:DifferenceModel``:
+
+.. code-block:: xml
+
+    <dm:DifferenceModel rdf:about="urn:uuid:...">
+        ...
+        <md:Model.Supersedes rdf:resource="urn:uuid:..."/>
+        ...
+        <dm:reverseDifferences rdf:parseType="Statements">
+            <rdf:Description rdf:about="#_LD1">
+                <cim:EnergyConsumer.p>80</cim:EnergyConsumer.p>
+                ...
+            </rdf:Description>
+        </dm:reverseDifferences>
+        <dm:forwardDifferences rdf:parseType="Statements">
+            <rdf:Description rdf:about="#_LD1">
+                <cim:EnergyConsumer.p>90</cim:EnergyConsumer.p>
+                ...
+            </rdf:Description>
+        </dm:forwardDifferences>
+    </dm:DifferenceModel>
+
+Content of the file:
+
+- The changed equipment is the same as in a partial SSH file.
+- The forward difference of each changed CGMES object contains the values of the network at the export.
+- The reverse difference contains the values before the changes. Each value is the old value of its first event,
+  or its value in the network if it has no event.
+- An object that is equal before and after the changes is not in the difference.
+  Thus a change and its undo give an empty difference.
+
+The header of the difference:
+
+- The export gives a new id to the difference.
+- ``Supersedes`` contains the ids of ``supersedes`` for the profile of the file.
+- The other values come from the export parameters and from the ``cgmesMetadataModels`` extension,
+  as for a partial SSH file. See :ref:`the export parameters <network-changes-export>`.
+
+The argument ``supersedes``:
+
+- It is required with ``CgmesChangeExportKind.DIFFERENCE``. Without an id for a profile, the export raises an error
+  and creates no file.
+- Each key is an exported profile. A key of a profile that is not exported raises an error.
+- With another kind, or without a recorder, ``supersedes`` raises an error.
+
+Unsupported changes in a difference
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A difference supports the same changes as a partial SSH file, and ``unsupported_change_behavior`` has the same effect.
+With ``UnsupportedChangeBehavior.IGNORE``, an ignored change is not in the difference,
+but the reverse difference still uses its old value.
+For example, if you change the minimum active power and the target active power of a generator,
+the difference contains the change of the target active power only.
+The reverse difference contains the SSH data of the generator before all the changes:
+an SSH value that depends on the minimum active power, such as the operating mode, keeps its old value.
+
+A difference also cannot contain an equipment in these cases:
+
+- An old value that the equipment needs is unknown.
+- The changes add or remove a CGMES object of the equipment. For example, a change of the maximum active power
+  makes a condenser a generator, thus its generating unit exists only after the changes.
+
+``unsupported_change_behavior`` also applies to these cases.
+The CGMES export documentation of powsybl-core, section "SSH difference export", gives the details.
+
+Profiles
+^^^^^^^^
+
+The export parameters and the profiles are the same as for a partial SSH file:
+one file ``<base name>_<profile>.xml`` for each profile. Today, the only supported profile is ``SSH``.
+A later version can support more profiles. Then, an export without ``iidm.export.cgmes.profiles``
+writes more files, and needs ``supersedes`` for each of these profiles.
+Thus, a script that must always give the same files gives ``'iidm.export.cgmes.profiles': 'SSH'``.

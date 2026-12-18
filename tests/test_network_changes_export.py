@@ -8,6 +8,7 @@
 import io
 import re
 import zipfile
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -16,6 +17,7 @@ from pypowsybl import PyPowsyblError
 from pypowsybl.network import CgmesChangeExportKind, UnsupportedChangeBehavior
 
 PARTIAL = CgmesChangeExportKind.PARTIAL
+DIFFERENCE = CgmesChangeExportKind.DIFFERENCE
 USE_PREVIOUS_VALUES = {'iidm.import.cgmes.use-previous-values-during-update': 'true'}
 
 
@@ -199,4 +201,141 @@ def test_recorder_needs_cgmes_and_a_kind(cgmes_model, tmp_path):
         sender.save_to_binary_buffer('CGMES', report_node=pp.report.ReportNode(), recorder=recorder, kind=PARTIAL)
     with pytest.raises(ValueError, match='recorder'):
         sender.save_to_string('CGMES', kind=PARTIAL)
+    assert not list(tmp_path.iterdir())
+
+
+def ssh_model_id(network):
+    """
+    The id of the SSH model of the network, from the cgmesMetadataModels extension.
+    """
+    models = network.get_extensions('cgmesMetadataModels')
+    return models[models.cgmes_subset == 'STEADY_STATE_HYPOTHESIS'].index[0]
+
+
+def without_creation_time_and_id(difference):
+    """
+    The header of a difference contains the time of the export and a new id. Remove them to compare two exports.
+    """
+    return re.sub(r'<dm:DifferenceModel rdf:about="[^"]*"', '<dm:DifferenceModel', without_creation_time(difference))
+
+
+def local_name(tag):
+    return tag.rsplit('}', 1)[-1]
+
+
+def differences(difference):
+    """
+    The reverse and the forward differences: for each subject, the value of each property.
+    """
+    result = {}
+    for element in ET.fromstring(difference).iter():
+        if local_name(element.tag) in ('reverseDifferences', 'forwardDifferences'):
+            result[local_name(element.tag)] = {
+                description.get('{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about'):
+                    {local_name(p.tag): p.text or p.get('{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource') for p in description}
+                for description in element}
+    return result['reverseDifferences'], result['forwardDifferences']
+
+
+def test_difference_gives_the_reverse_and_the_forward_of_a_change(cgmes_model):
+    sender = load(cgmes_model)
+    ssh_id = ssh_model_id(sender)
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+    difference = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes={'SSH': [ssh_id]})
+    assert '<dm:DifferenceModel' in difference
+    assert f'<md:Model.Supersedes rdf:resource="{ssh_id}"/>' in difference
+    reverse, forward = differences(difference)
+    assert list(reverse) == ['#_LD1']
+    assert list(forward) == ['#_LD1']
+    assert float(reverse['#_LD1']['EnergyConsumer.p']) == 80.0
+    assert float(forward['#_LD1']['EnergyConsumer.p']) == 90.0
+
+
+def test_change_and_undo_give_an_empty_difference(cgmes_model):
+    sender = load(cgmes_model)
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+        sender.update_loads(id='LD1', p0=80.0)
+    difference = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE,
+                                       supersedes={'SSH': [ssh_model_id(sender)]})
+    assert differences(difference) == ({}, {})
+
+
+def test_difference_without_supersedes_raises_and_creates_no_file(cgmes_model, tmp_path):
+    sender = load(cgmes_model)
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+    with pytest.raises(PyPowsyblError, match='no superseded model'):
+        sender.save(tmp_path / 'difference', format='CGMES', recorder=recorder, kind=DIFFERENCE)
+    with pytest.raises(PyPowsyblError, match='no superseded model'):
+        sender.save(tmp_path / 'difference', format='CGMES', recorder=recorder, kind=DIFFERENCE, supersedes={'SSH': []})
+    assert not list(tmp_path.iterdir())
+
+
+def test_difference_profiles(cgmes_model, tmp_path):
+    sender = load(cgmes_model)
+    supersedes = {'SSH': [ssh_model_id(sender)]}
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+    default = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes)
+    ssh = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes,
+                                parameters={'iidm.export.cgmes.profiles': 'SSH'})
+    assert without_creation_time_and_id(ssh) == without_creation_time_and_id(default)
+    with pytest.raises(PyPowsyblError, match=r'EQ.*\[SSH\]'):
+        sender.save(tmp_path / 'difference', format='CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes,
+                    parameters={'iidm.export.cgmes.profiles': 'EQ,SSH'})
+    with pytest.raises(PyPowsyblError, match=r'EQ.*not exported.*\[SSH\]'):
+        sender.save(tmp_path / 'difference', format='CGMES', recorder=recorder, kind=DIFFERENCE,
+                    supersedes={'SSH': supersedes['SSH'], 'EQ': ['eqId']})
+    assert not list(tmp_path.iterdir())
+
+
+def test_ignore_leaves_out_the_unsupported_change_and_the_reverse_keeps_its_old_value(cgmes_model):
+    sender = load(cgmes_model)
+    supersedes = {'SSH': [ssh_model_id(sender)]}
+    with sender.event_recorder() as recorder:
+        sender.update_generators(id='GH1', target_p=0.0)
+        sender.update_generators(id='GH1', min_p=-100.0, max_p=0.0)
+    with pytest.raises(PyPowsyblError):
+        sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes)
+    ignored = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes,
+                                    unsupported_change_behavior=UnsupportedChangeBehavior.IGNORE)
+    reverse, forward = differences(ignored)
+    assert float(reverse['#_GH1']['RotatingMachine.p']) == -85.357
+    assert float(forward['#_GH1']['RotatingMachine.p']) == 0.0
+
+    # The difference is the same as the difference of the supported change only
+    supported_only = load(cgmes_model)
+    with supported_only.event_recorder() as recorder:
+        supported_only.update_generators(id='GH1', target_p=0.0)
+    assert differences(ignored) == differences(
+        supported_only.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes))
+
+
+def test_the_three_save_forms_give_the_same_difference(cgmes_model, tmp_path):
+    sender = load(cgmes_model)
+    supersedes = {'SSH': [ssh_model_id(sender)]}
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+        sender.update_generators(id='GH1', target_p=150.0)
+    sender.save(tmp_path / 'difference', format='CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes)
+    assert [f.name for f in tmp_path.iterdir()] == ['difference_SSH.xml']
+    from_file = (tmp_path / 'difference_SSH.xml').read_text(encoding='utf-8')
+    from_string = sender.save_to_string('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes)
+    entries = zip_entries(sender.save_to_binary_buffer('CGMES', recorder=recorder, kind=DIFFERENCE, supersedes=supersedes))
+    assert list(entries) == ['file_SSH.xml']
+    assert without_creation_time_and_id(from_string) == without_creation_time_and_id(from_file)
+    assert without_creation_time_and_id(entries['file_SSH.xml']) == without_creation_time_and_id(from_file)
+
+
+def test_supersedes_needs_a_recorder_and_the_kind_difference(cgmes_model, tmp_path):
+    sender = load(cgmes_model)
+    supersedes = {'SSH': [ssh_model_id(sender)]}
+    with sender.event_recorder() as recorder:
+        sender.update_loads(id='LD1', p0=90.0)
+    with pytest.raises(ValueError, match='supersedes needs a recorder'):
+        sender.save(tmp_path / 'network', format='CGMES', supersedes=supersedes)
+    with pytest.raises(ValueError, match='supersedes needs the kind CgmesChangeExportKind.DIFFERENCE'):
+        sender.save_to_string('CGMES', recorder=recorder, kind=PARTIAL, supersedes=supersedes)
     assert not list(tmp_path.iterdir())

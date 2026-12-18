@@ -37,9 +37,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
-import java.util.List;
-import java.util.Optional;
-import java.util.Properties;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.zip.ZipOutputStream;
@@ -123,6 +121,8 @@ public final class NetworkEventRecorderCFunctions {
                                           CCharPointer file, CCharPointer kind, CCharPointer behavior,
                                           CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                           CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                          CCharPointerPointer supersedesProfilesPtrPtr, int supersedesProfilesCount,
+                                          CCharPointerPointer supersedesIdsPtrPtr, int supersedesIdsCount,
                                           ExceptionHandlerPointer exceptionHandlerPtr) {
         doCatch(exceptionHandlerPtr, new Runnable() {
             @Override
@@ -131,7 +131,9 @@ public final class NetworkEventRecorderCFunctions {
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
-                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters,
+                Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
+                        supersedesIdsPtrPtr, supersedesIdsCount);
+                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
                         Exporters.createDataSource(Paths.get(CTypeUtil.toString(file))));
             }
         });
@@ -142,6 +144,8 @@ public final class NetworkEventRecorderCFunctions {
                                                           CCharPointer kind, CCharPointer behavior,
                                                           CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                                           CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                                          CCharPointerPointer supersedesProfilesPtrPtr, int supersedesProfilesCount,
+                                                          CCharPointerPointer supersedesIdsPtrPtr, int supersedesIdsCount,
                                                           ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<CCharPointer>() {
             @Override
@@ -150,8 +154,10 @@ public final class NetworkEventRecorderCFunctions {
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
+                Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
+                        supersedesIdsPtrPtr, supersedesIdsCount);
                 MemDataSource dataSource = new MemDataSource();
-                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, dataSource);
+                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes, dataSource);
                 try {
                     var names = dataSource.listNames(".*?");
                     if (names.size() != 1) {
@@ -171,6 +177,8 @@ public final class NetworkEventRecorderCFunctions {
                                                                               CCharPointer kind, CCharPointer behavior,
                                                                               CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                                                               CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
+                                                                              CCharPointerPointer supersedesProfilesPtrPtr, int supersedesProfilesCount,
+                                                                              CCharPointerPointer supersedesIdsPtrPtr, int supersedesIdsCount,
                                                                               ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<ArrayPointer<CCharPointer>>() {
             @Override
@@ -179,10 +187,12 @@ public final class NetworkEventRecorderCFunctions {
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
+                Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
+                        supersedesIdsPtrPtr, supersedesIdsCount);
                 // A zip, as saveNetworkToBinaryBuffer gives
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 try (ZipOutputStream zos = new ZipOutputStream(bos)) {
-                    NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters,
+                    NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
                             new ZipMemDataSource("file", zos));
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -190,6 +200,20 @@ public final class NetworkEventRecorderCFunctions {
                 return Util.createByteArray(bos.toByteArray());
             }
         });
+    }
+
+    /**
+     * The superseded model ids by profile, from two lists of the same size: a profile and an id at each index.
+     */
+    private static Map<String, List<String>> createSupersedes(CCharPointerPointer profilesPtrPtr, int profilesCount,
+                                                              CCharPointerPointer idsPtrPtr, int idsCount) {
+        List<String> profiles = CTypeUtil.toStringList(profilesPtrPtr, profilesCount);
+        List<String> ids = CTypeUtil.toStringList(idsPtrPtr, idsCount);
+        Map<String, List<String>> supersedes = new LinkedHashMap<>();
+        for (int i = 0; i < profiles.size(); i++) {
+            supersedes.computeIfAbsent(profiles.get(i), profile -> new ArrayList<>()).add(ids.get(i));
+        }
+        return supersedes;
     }
 
     /**

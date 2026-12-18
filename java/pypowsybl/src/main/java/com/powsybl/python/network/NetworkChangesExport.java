@@ -12,6 +12,8 @@ import com.powsybl.cgmes.conversion.export.CgmesExportContext;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables;
 import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedChangeBehavior;
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
+import com.powsybl.cgmes.model.CgmesMetadataModel;
+import com.powsybl.cgmes.model.CgmesSubset;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.DataSource;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
@@ -40,7 +42,9 @@ final class NetworkChangesExport {
     /** The kinds of export of the recorded changes. */
     enum Kind {
         /** A partial SSH file: the SSH data of the changed identifiables. */
-        PARTIAL
+        PARTIAL,
+        /** A difference model: the SSH data of the changed identifiables before and after the changes. */
+        DIFFERENCE
     }
 
     static final List<String> SUPPORTED_PROFILES = List.of("SSH");
@@ -69,9 +73,10 @@ final class NetworkChangesExport {
      * @param kind the name of a {@link Kind}
      * @param behavior the name of an {@link UnsupportedChangeBehavior}
      * @param parameters the export parameters, only the {@link #ACCEPTED_PARAMETERS}
+     * @param supersedes for a difference, the ids of the superseded models of each exported profile
      */
     static void write(Network network, NetworkEventRecorder recorder, String kind, String behavior,
-                      Properties parameters, DataSource dataSource) {
+                      Properties parameters, Map<String, List<String>> supersedes, DataSource dataSource) {
         Objects.requireNonNull(network);
         Objects.requireNonNull(recorder);
         Kind exportKind = Kind.valueOf(Objects.requireNonNull(kind));
@@ -79,11 +84,15 @@ final class NetworkChangesExport {
         CgmesExportContext context = createContext(network, parameters);
         if (exportKind == Kind.PARTIAL) {
             context.setSshExportedIdentifiables(SshExportedIdentifiables.fromEvents(network, recorder.getEvents(), changeBehavior));
+        } else {
+            context.setSshDifferenceEvents(recorder.getEvents(), changeBehavior);
         }
+        checkSupersedes(Objects.requireNonNull(supersedes), context.getProfiles());
         String baseName = getBaseName(context, dataSource, network);
         Map<String, byte[]> files = new LinkedHashMap<>();
         for (String profile : context.getProfiles()) {
-            files.put(baseName + "_" + profile + ".xml", writeProfile(network, profile, context));
+            files.put(baseName + "_" + profile + ".xml",
+                    writeProfile(network, profile, context, supersedes.getOrDefault(profile, List.of())));
         }
         for (Map.Entry<String, byte[]> file : files.entrySet()) {
             try (OutputStream os = dataSource.newOutputStream(file.getKey(), false)) {
@@ -109,6 +118,14 @@ final class NetworkChangesExport {
                 .setBaseName(parameters.getProperty(CgmesExport.BASE_NAME));
     }
 
+    private static void checkSupersedes(Map<String, List<String>> supersedes, Collection<String> profiles) {
+        for (String profile : supersedes.keySet()) {
+            if (!profiles.contains(profile)) {
+                throw new PowsyblException("Supersedes is given for profile '" + profile + "', which is not exported. Exported profiles: " + profiles);
+            }
+        }
+    }
+
     private static String getBaseName(CgmesExportContext context, DataSource dataSource, Network network) {
         String baseName;
         if (context.getBaseName() != null) {
@@ -121,14 +138,21 @@ final class NetworkChangesExport {
         return baseName;
     }
 
-    private static byte[] writeProfile(Network network, String profile, CgmesExportContext context) {
+    private static byte[] writeProfile(Network network, String profile, CgmesExportContext context, List<String> supersedes) {
         if (!"SSH".equals(profile)) {
             throw new PowsyblException("Profile '" + profile + "' is not supported with a recorder. Supported profiles: " + SUPPORTED_PROFILES);
         }
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         try {
             XMLStreamWriter writer = XmlUtil.initializeWriter(true, "    ", os);
-            SteadyStateHypothesisExport.write(network, writer, context);
+            if (context.isSshDifferenceExport()) {
+                CgmesMetadataModel model = CgmesExport.initializeModelForExport(network, CgmesSubset.STEADY_STATE_HYPOTHESIS, context, true, true);
+                model.clearSupersedes();
+                model.addSupersedes(supersedes);
+                SteadyStateHypothesisExport.write(network, writer, context, model);
+            } else {
+                SteadyStateHypothesisExport.write(network, writer, context);
+            }
             writer.close();
         } catch (XMLStreamException e) {
             throw new UncheckedXmlStreamException(e);

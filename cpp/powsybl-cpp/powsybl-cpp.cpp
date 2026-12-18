@@ -794,7 +794,8 @@ void resetNetworkEventRecorder(const JavaHandle& recorder) {
 }
 
 void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, const std::string& file, const std::string& kind,
-                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters) {
+                        const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
+                        const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds) {
     std::vector<std::string> parameterNames;
     std::vector<std::string> parameterValues;
     parameterNames.reserve(parameters.size());
@@ -805,13 +806,17 @@ void saveNetworkChanges(const JavaHandle& network, const JavaHandle& recorder, c
     }
     ToCharPtrPtr parameterNamesPtr(parameterNames);
     ToCharPtrPtr parameterValuesPtr(parameterValues);
+    ToCharPtrPtr supersedesProfilesPtr(supersedesProfiles);
+    ToCharPtrPtr supersedesIdsPtr(supersedesIds);
     PowsyblCaller::get()->callJava(::saveNetworkChanges, network, recorder, (char*) file.data(), (char*) kind.data(),
                 (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
-                parameterValuesPtr.get(), parameterValues.size());
+                parameterValuesPtr.get(), parameterValues.size(), supersedesProfilesPtr.get(), supersedesProfiles.size(),
+                supersedesIdsPtr.get(), supersedesIds.size());
 }
 
 std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHandle& recorder, const std::string& kind,
-                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters) {
+                                       const std::string& unsupportedChangeBehavior, const std::map<std::string, std::string>& parameters,
+                                       const std::vector<std::string>& supersedesProfiles, const std::vector<std::string>& supersedesIds) {
     std::vector<std::string> parameterNames;
     std::vector<std::string> parameterValues;
     parameterNames.reserve(parameters.size());
@@ -822,9 +827,12 @@ std::string saveNetworkChangesToString(const JavaHandle& network, const JavaHand
     }
     ToCharPtrPtr parameterNamesPtr(parameterNames);
     ToCharPtrPtr parameterValuesPtr(parameterValues);
+    ToCharPtrPtr supersedesProfilesPtr(supersedesProfiles);
+    ToCharPtrPtr supersedesIdsPtr(supersedesIds);
     return toString(PowsyblCaller::get()->callJava<char*>(::saveNetworkChangesToString, network, recorder, (char*) kind.data(),
              (char*) unsupportedChangeBehavior.data(), parameterNamesPtr.get(), parameterNames.size(),
-             parameterValuesPtr.get(), parameterValues.size()));
+             parameterValuesPtr.get(), parameterValues.size(), supersedesProfilesPtr.get(), supersedesProfiles.size(),
+             supersedesIdsPtr.get(), supersedesIds.size()));
 }
 
 void applySolvedValues(const JavaHandle& network) {
