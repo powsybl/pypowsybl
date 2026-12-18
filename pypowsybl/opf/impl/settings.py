@@ -23,7 +23,8 @@ class Verbosity(Enum):
 
     Members:
         NORMAL: the solver prints its progress and the framework logs as usual.
-        SILENT: the solver prints nothing; component warnings drop to DEBUG, errors and INFO logs remain.
+        SILENT: the solver prints nothing (except the message Ipopt prints for an option it does not know), component
+        warnings drop to DEBUG, errors and INFO logs remain.
     """
     NORMAL = "NORMAL"
     SILENT = "SILENT"

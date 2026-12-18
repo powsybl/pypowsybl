@@ -66,12 +66,13 @@ before running it.
    * - Problem
      - What it solves
    * - ``catalog.loadflow()``
-     - Keeps every control as close as possible to its setpoint, with a quadratic penalty on the deviation.
+     - Keeps every control of the units (generators, batteries and VSC converter stations) as close as possible to its
+       setpoint, with a quadratic penalty on the deviation.
    * - ``catalog.redispatching()``
      - Enforces the permanent current limits of lines, at the lowest deviation of the active power and voltage of
        generators and VSC converter stations from their setpoints. The controls of batteries are free.
    * - ``catalog.dc_loss_minimization()``
-     - Minimizes the losses of the DC system (see the AC/DC model overview below).
+     - Minimizes the losses of the DC system (see the AC/DC model overview below). The other controls are free.
 
 All three problems hold the setpoints of voltage source converters (see :ref:`opf-converter-setpoints`).
 
@@ -79,12 +80,15 @@ All three problems hold the setpoints of voltage source converters (see :ref:`op
 Describing a problem
 --------------------
 
-An :class:`OpfProblem` has four parts:
+An :class:`OpfProblem` has five parts:
 
 - ``cost_function``: what is minimized besides the control penalties, or ``None``;
 - ``controls``: for each control, how it is treated;
 - ``limits``: which limits are enforced, and fallbacks for limits the network does not give;
-- ``model``: which network equations are solved.
+- ``model``: which network equations are solved;
+- ``checks``: checks of the network run before the solve, in the order of the dictionary. Empty by default; the
+  predefined problems carry the checks provided (DC and non-empty network). One key is one title, so a check can be
+  removed or added.
 
 Controls
 ~~~~~~~~
@@ -240,6 +244,9 @@ An option the solver does not know is handled differently by each solver:
 - Knitro: :func:`run` raises a ``ValueError`` naming the option, before building the model;
 - Ipopt: the option is ignored, and Ipopt prints a message about it when it solves. The run goes on without it.
 
+Under Ipopt, a value of a type PyOptInterface does not accept (only ``int``, ``float`` and ``str`` are accepted, so
+not ``bool``, ``numpy.float64`` or ``None``) raises a ``ValueError`` ("Unsupported parameter type").
+
 
 Settings
 --------
@@ -249,7 +256,8 @@ Settings
 - ``write_back``: when the solution is written back to the network. With ``WriteBack.ON_SUCCESS``, the default, it is
   written when the solve converges. With ``WriteBack.NEVER``, the network is left unchanged;
 - ``verbosity``: how much the run writes. ``Verbosity.NORMAL``, the default, keeps the output of the solver and the
-  logs as they are. ``Verbosity.SILENT`` removes all output of the solver. The warnings of the components of the
+  logs as they are. ``Verbosity.SILENT`` removes the output of the solver, except the message Ipopt prints for an option it does not
+  know. The warnings of the components of the
   framework then drop to the DEBUG level and their errors remain; its INFO logs are still emitted;
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
   the problem sets them. (0.8, 1.1) by default.
@@ -352,12 +360,11 @@ Voltage source converters
 
 A voltage source converter links one AC bus to two DC nodes.
 
-A VSC can control either:
-
-- the active power on the AC side, with ``P_PCC`` mode;
-- the voltage difference between its two DC nodes, with ``V_DC`` mode.
-
-For ``V_DC`` mode, the voltage target is:
+A VSC has either the active power on the AC side as its DC-side setpoint (``P_PCC`` mode), or the voltage difference
+between its two DC nodes (``V_DC`` mode). The model does not impose these setpoints: they are held only when the
+corresponding control of the problem is ``Fixed`` (see :ref:`opf-converter-setpoints`), as are the AC voltage and the
+reactive power of the converter. When the ``DC_VOLTAGE`` control is ``Fixed``, the voltage target of a ``V_DC``
+converter is:
 
 .. math::
 

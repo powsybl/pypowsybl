@@ -40,7 +40,9 @@ class AcDcModel(NetworkModel):
     twt_split_shunt_admittance: bool = False
 
     def physics_equations(self) -> list[Constraints]:
-        """All the equations of the model, in the order of the methods below."""
+        """All the equations of the model, in this order: branch flows, shunt flows, static VAR compensator limits, HVDC
+        lines, AC power balance, boundary lines, three-winding transformers, DC lines, DC switches, converters, DC
+        current balance and DC grounds."""
         return (self.branch_flow_equations()
                 + self.shunt_flow_equations()
                 + self.static_var_compensator_limit_equations()

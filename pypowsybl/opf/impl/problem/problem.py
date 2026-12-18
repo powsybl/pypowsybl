@@ -34,7 +34,10 @@ class Limits:
 
 Check = Callable[[Network, 'OpfProblem'], None]
 """Check of the network run before the solve: it returns nothing and raises an exception when the network does not
-meet the condition it checks. The problem passed is the one the run works on."""
+meet the condition it checks. The problem passed is the one the run works on.
+
+The checks are deep copied with the problem at each run: a function is returned as it is, but a bound method or a
+callable object is copied with its state, so avoid holding large objects, such as a ``Network``, in it."""
 
 
 @dataclass

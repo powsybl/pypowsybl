@@ -14,6 +14,7 @@ All the converters of the network are in P_PCC mode, none in V_DC mode, and the 
 ``AcDcModel``. The active power of a converter is free within [min_p, max_p]: a closed band holds it, an open band
 lets the converters share the DC losses.
 """
+import math
 import platform
 
 import pyoptinterface as poi
@@ -39,7 +40,8 @@ OPEN_POWER_BAND = 'A converter with an open power band per DC component'
 
 class DcLossesAndDcVoltageDeviation(CostFunction):
     """Losses of the DC system, plus a quadratic penalty on the deviation of the DC voltage of every converter from
-    its target_v_dc, whatever its control mode.
+    its target_v_dc, whatever its control mode. A converter without a target_v_dc (NaN, as is common in P_PCC mode)
+    is skipped, so that it does not poison the objective.
 
     The ``Penalized`` treatment of ``DC_VOLTAGE`` only applies to converters in V_DC mode, hence this cost function.
 
@@ -58,6 +60,8 @@ class DcLossesAndDcVoltageDeviation(CostFunction):
             cost += conv_p_var
         dc_nodes = network_cache.dc_nodes.index
         for row in network_cache.voltage_source_converters.itertuples():
+            if math.isnan(row.target_v_dc):
+                continue
             deviation = poi.ExprBuilder()
             deviation += variable_context.v_dc_vars[dc_nodes.get_loc(row.dc_node1_id)]
             deviation -= variable_context.v_dc_vars[dc_nodes.get_loc(row.dc_node2_id)]

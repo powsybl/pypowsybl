@@ -253,7 +253,7 @@ def test_control_unsupported_for_its_family_is_rejected(family, quantity, treatm
 def test_converter_control_with_an_invalid_treatment_is_rejected(treatment):
     problem = catalog.loadflow()
     problem.controls[Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)] = treatment
-    with pytest.raises(ValueError, match='VOLTAGE_SOURCE_CONVERTER DC_VOLTAGE'):
+    with pytest.raises(ValueError, match='The treatment of the control VOLTAGE_SOURCE_CONVERTER DC_VOLTAGE must be'):
         pp.opf.run(pp.network.create_ieee14(), problem)
 
 
