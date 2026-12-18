@@ -14,6 +14,7 @@ import com.powsybl.cgmes.conversion.export.SshExportedIdentifiables.UnsupportedC
 import com.powsybl.cgmes.conversion.export.SteadyStateHypothesisExport;
 import com.powsybl.cgmes.model.CgmesMetadataModel;
 import com.powsybl.cgmes.model.CgmesSubset;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.DataSource;
 import com.powsybl.commons.exceptions.UncheckedXmlStreamException;
@@ -32,7 +33,8 @@ import java.io.UncheckedIOException;
 import java.util.*;
 
 /**
- * Export of the changes recorded by a {@link NetworkEventRecorder} to CGMES files.
+ * Export of the changes of a network to CGMES files: the changes recorded by a {@link NetworkEventRecorder},
+ * or the {@link CgmesStatement}s of the changes.
  * It calls only the public API of the CGMES export of powsybl-core.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
@@ -70,22 +72,33 @@ final class NetworkChangesExport {
      * Write one file for each profile into the data source, as {@code <base name>_<profile>.xml}.
      * The files are written into memory first, thus a failed export writes no file.
      *
-     * @param kind the name of a {@link Kind}
+     * @param recorder the recorded changes, or null
+     * @param statements the statements of a partial SSH, or null
+     * @param reverseStatements the reverse statements of a difference, or null
+     * @param forwardStatements the forward statements of a difference, or null
+     * @param kind the name of a {@link Kind}, for the recorded changes
      * @param behavior the name of an {@link UnsupportedChangeBehavior}
      * @param parameters the export parameters, only the {@link #ACCEPTED_PARAMETERS}
      * @param supersedes for a difference, the ids of the superseded models of each exported profile
      */
-    static void write(Network network, NetworkEventRecorder recorder, String kind, String behavior,
+    static void write(Network network, NetworkEventRecorder recorder, List<CgmesStatement> statements,
+                      List<CgmesStatement> reverseStatements, List<CgmesStatement> forwardStatements, String kind, String behavior,
                       Properties parameters, Map<String, List<String>> supersedes, DataSource dataSource) {
         Objects.requireNonNull(network);
-        Objects.requireNonNull(recorder);
         Kind exportKind = Kind.valueOf(Objects.requireNonNull(kind));
         UnsupportedChangeBehavior changeBehavior = UnsupportedChangeBehavior.valueOf(Objects.requireNonNull(behavior));
         CgmesExportContext context = createContext(network, parameters);
-        if (exportKind == Kind.PARTIAL) {
+        if (recorder != null && exportKind == Kind.PARTIAL) {
             context.setSshExportedIdentifiables(SshExportedIdentifiables.fromEvents(network, recorder.getEvents(), changeBehavior));
-        } else {
+        } else if (recorder != null) {
             context.setSshDifferenceEvents(recorder.getEvents(), changeBehavior);
+        }
+        // The context of powsybl-core accepts only one input of the changes
+        if (statements != null) {
+            context.setSshStatements(statements);
+        }
+        if (reverseStatements != null || forwardStatements != null) {
+            context.setSshDifferenceStatements(reverseStatements, forwardStatements, changeBehavior);
         }
         checkSupersedes(Objects.requireNonNull(supersedes), context.getProfiles());
         String baseName = getBaseName(context, dataSource, network);
@@ -106,7 +119,7 @@ final class NetworkChangesExport {
     private static CgmesExportContext createContext(Network network, Properties parameters) {
         for (String name : parameters.stringPropertyNames()) {
             if (!ACCEPTED_PARAMETERS.contains(name)) {
-                throw new PowsyblException("Export parameter '" + name + "' is not supported with a recorder. Accepted parameters: "
+                throw new PowsyblException("Export parameter '" + name + "' is not supported in an export of the changes. Accepted parameters: "
                         + ACCEPTED_PARAMETERS);
             }
         }
@@ -140,7 +153,7 @@ final class NetworkChangesExport {
 
     private static byte[] writeProfile(Network network, String profile, CgmesExportContext context, List<String> supersedes) {
         if (!"SSH".equals(profile)) {
-            throw new PowsyblException("Profile '" + profile + "' is not supported with a recorder. Supported profiles: " + SUPPORTED_PROFILES);
+            throw new PowsyblException("Profile '" + profile + "' is not supported in an export of the changes. Supported profiles: " + SUPPORTED_PROFILES);
         }
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         try {

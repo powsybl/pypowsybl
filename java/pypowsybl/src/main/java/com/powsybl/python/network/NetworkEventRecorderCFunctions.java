@@ -9,6 +9,7 @@ package com.powsybl.python.network;
 
 import com.google.common.collect.Iterables;
 import com.powsybl.cgmes.conversion.CgmesExport;
+import com.powsybl.cgmes.model.statement.CgmesStatement;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.commons.datasource.MemDataSource;
 import com.powsybl.dataframe.DataframeMapper;
@@ -31,6 +32,7 @@ import org.graalvm.nativeimage.c.CContext;
 import org.graalvm.nativeimage.c.function.CEntryPoint;
 import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.nativeimage.c.type.CCharPointerPointer;
+import org.graalvm.nativeimage.c.type.CIntPointer;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,8 +47,8 @@ import java.util.zip.ZipOutputStream;
 import static com.powsybl.python.commons.Util.doCatch;
 
 /**
- * C functions for the {@link NetworkEventRecorder} of a network.
- * The recorder stays in the JVM. Python holds a handle to it.
+ * C functions for the {@link NetworkEventRecorder} of a network, and for the export of the changes of a network.
+ * The recorder and the lists of {@link CgmesStatement}s stay in the JVM. Python holds a handle to them.
  *
  * @author Marcos de Miguel {@literal <demiguelm at aia.es>}
  */
@@ -116,8 +118,32 @@ public final class NetworkEventRecorderCFunctions {
         });
     }
 
+    @CEntryPoint(name = "createCgmesStatements")
+    public static ObjectHandle createCgmesStatements(IsolateThread thread,
+                                                     CCharPointerPointer subjectsPtrPtr, int subjectsCount,
+                                                     CCharPointerPointer predicatesPtrPtr, int predicatesCount,
+                                                     CCharPointerPointer objectsPtrPtr, int objectsCount,
+                                                     CIntPointer resourcesPtr, int resourcesCount,
+                                                     ExceptionHandlerPointer exceptionHandlerPtr) {
+        return doCatch(exceptionHandlerPtr, new PointerProvider<ObjectHandle>() {
+            @Override
+            public ObjectHandle get() {
+                List<String> subjects = CTypeUtil.toStringList(subjectsPtrPtr, subjectsCount);
+                List<String> predicates = CTypeUtil.toStringList(predicatesPtrPtr, predicatesCount);
+                List<String> objects = CTypeUtil.toStringList(objectsPtrPtr, objectsCount);
+                List<Integer> resources = CTypeUtil.toIntegerList(resourcesPtr, resourcesCount);
+                List<CgmesStatement> statements = new ArrayList<>(subjects.size());
+                for (int i = 0; i < subjects.size(); i++) {
+                    statements.add(new CgmesStatement(subjects.get(i), predicates.get(i), objects.get(i), resources.get(i) != 0));
+                }
+                return ObjectHandles.getGlobal().create(statements);
+            }
+        });
+    }
+
     @CEntryPoint(name = "saveNetworkChanges")
     public static void saveNetworkChanges(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                          ObjectHandle statementsHandle, ObjectHandle reverseStatementsHandle, ObjectHandle forwardStatementsHandle,
                                           CCharPointer file, CCharPointer kind, CCharPointer behavior,
                                           CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                           CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
@@ -129,11 +155,14 @@ public final class NetworkEventRecorderCFunctions {
             public void run() {
                 Network network = ObjectHandles.getGlobal().get(networkHandle);
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                List<CgmesStatement> statements = ObjectHandles.getGlobal().get(statementsHandle);
+                List<CgmesStatement> reverseStatements = ObjectHandles.getGlobal().get(reverseStatementsHandle);
+                List<CgmesStatement> forwardStatements = ObjectHandles.getGlobal().get(forwardStatementsHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
                 Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
                         supersedesIdsPtrPtr, supersedesIdsCount);
-                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
+                NetworkChangesExport.write(network, recorder, statements, reverseStatements, forwardStatements, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
                         Exporters.createDataSource(Paths.get(CTypeUtil.toString(file))));
             }
         });
@@ -141,6 +170,7 @@ public final class NetworkEventRecorderCFunctions {
 
     @CEntryPoint(name = "saveNetworkChangesToString")
     public static CCharPointer saveNetworkChangesToString(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                                          ObjectHandle statementsHandle, ObjectHandle reverseStatementsHandle, ObjectHandle forwardStatementsHandle,
                                                           CCharPointer kind, CCharPointer behavior,
                                                           CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                                           CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
@@ -152,12 +182,15 @@ public final class NetworkEventRecorderCFunctions {
             public CCharPointer get() {
                 Network network = ObjectHandles.getGlobal().get(networkHandle);
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                List<CgmesStatement> statements = ObjectHandles.getGlobal().get(statementsHandle);
+                List<CgmesStatement> reverseStatements = ObjectHandles.getGlobal().get(reverseStatementsHandle);
+                List<CgmesStatement> forwardStatements = ObjectHandles.getGlobal().get(forwardStatementsHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
                 Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
                         supersedesIdsPtrPtr, supersedesIdsCount);
                 MemDataSource dataSource = new MemDataSource();
-                NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes, dataSource);
+                NetworkChangesExport.write(network, recorder, statements, reverseStatements, forwardStatements, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes, dataSource);
                 try {
                     var names = dataSource.listNames(".*?");
                     if (names.size() != 1) {
@@ -174,6 +207,7 @@ public final class NetworkEventRecorderCFunctions {
 
     @CEntryPoint(name = "saveNetworkChangesToBinaryBuffer")
     public static ArrayPointer<CCharPointer> saveNetworkChangesToBinaryBuffer(IsolateThread thread, ObjectHandle networkHandle, ObjectHandle recorderHandle,
+                                                                              ObjectHandle statementsHandle, ObjectHandle reverseStatementsHandle, ObjectHandle forwardStatementsHandle,
                                                                               CCharPointer kind, CCharPointer behavior,
                                                                               CCharPointerPointer parameterNamesPtrPtr, int parameterNamesCount,
                                                                               CCharPointerPointer parameterValuesPtrPtr, int parameterValuesCount,
@@ -185,6 +219,9 @@ public final class NetworkEventRecorderCFunctions {
             public ArrayPointer<CCharPointer> get() {
                 Network network = ObjectHandles.getGlobal().get(networkHandle);
                 NetworkEventRecorder recorder = ObjectHandles.getGlobal().get(recorderHandle);
+                List<CgmesStatement> statements = ObjectHandles.getGlobal().get(statementsHandle);
+                List<CgmesStatement> reverseStatements = ObjectHandles.getGlobal().get(reverseStatementsHandle);
+                List<CgmesStatement> forwardStatements = ObjectHandles.getGlobal().get(forwardStatementsHandle);
                 Properties parameters = NetworkCFunctions.createParameters(parameterNamesPtrPtr, parameterNamesCount,
                         parameterValuesPtrPtr, parameterValuesCount);
                 Map<String, List<String>> supersedes = createSupersedes(supersedesProfilesPtrPtr, supersedesProfilesCount,
@@ -192,7 +229,7 @@ public final class NetworkEventRecorderCFunctions {
                 // A zip, as saveNetworkToBinaryBuffer gives
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 try (ZipOutputStream zos = new ZipOutputStream(bos)) {
-                    NetworkChangesExport.write(network, recorder, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
+                    NetworkChangesExport.write(network, recorder, statements, reverseStatements, forwardStatements, CTypeUtil.toString(kind), CTypeUtil.toString(behavior), parameters, supersedes,
                             new ZipMemDataSource("file", zos));
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
