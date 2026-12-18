@@ -260,6 +260,10 @@
             <groupId>com.powsybl</groupId>
             <artifactId>powsybl-shortcircuit-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.powsybl</groupId>
+            <artifactId>powsybl-state-estimation-api</artifactId>
+        </dependency>
 
         <!-- runtime -->
         <dependency>
@@ -340,6 +344,11 @@
         <dependency>
             <groupId>com.powsybl</groupId>
             <artifactId>powsybl-open-loadflow</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.powsybl</groupId>
+            <artifactId>powsybl-open-state-estimation</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>com.powsybl</groupId>

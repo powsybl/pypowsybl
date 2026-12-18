@@ -1438,6 +1438,67 @@ public final class PyPowsyblApiHeader {
         void setInitialVoltageProfileMode(int initialVoltageProfileMode);
     }
 
+    @CStruct("state_estimation_parameters")
+    public interface StateEstimationParametersPointer extends PointerBase {
+
+        @CFieldAddress("provider_parameters")
+        ProviderParameters getProviderParameters();
+
+        @CField("voltage_init_mode")
+        int getVoltageInitMode();
+
+        @CField("voltage_init_mode")
+        void setVoltageInitMode(int voltageInitMode);
+
+        @CField("zero_injection_mode")
+        int getZeroInjectionMode();
+
+        @CField("zero_injection_mode")
+        void setZeroInjectionMode(int zeroInjectionMode);
+
+        @CField("bus_injection_policy")
+        int getBusInjectionPolicy();
+
+        @CField("bus_injection_policy")
+        void setBusInjectionPolicy(int busInjectionPolicy);
+
+        @CField("duplicate_measurement_policy")
+        int getDuplicateMeasurementPolicy();
+
+        @CField("duplicate_measurement_policy")
+        void setDuplicateMeasurementPolicy(int duplicateMeasurementPolicy);
+
+        @CField("unobservable_policy")
+        int getUnobservablePolicy();
+
+        @CField("unobservable_policy")
+        void setUnobservablePolicy(int unobservablePolicy);
+
+        @CField("component_mode")
+        int getComponentMode();
+
+        @CField("component_mode")
+        void setComponentMode(int componentMode);
+
+        @CField("relative_standard_deviation_floor")
+        double getRelativeStandardDeviationFloor();
+
+        @CField("relative_standard_deviation_floor")
+        void setRelativeStandardDeviationFloor(double relativeStandardDeviationFloor);
+
+        @CField("residual_threshold")
+        double getResidualThreshold();
+
+        @CField("residual_threshold")
+        void setResidualThreshold(double residualThreshold);
+
+        @CField("write_results_to_network")
+        boolean isWriteResultsToNetwork();
+
+        @CField("write_results_to_network")
+        void setWriteResultsToNetwork(boolean writeResultsToNetwork);
+    }
+
     @CEnum("VoltageInitializerLogLevelAmpl")
     public enum VoltageInitializerLogLevelAmpl {
         LOG_AMPL_DEBUG,

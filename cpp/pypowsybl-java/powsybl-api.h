@@ -446,6 +446,19 @@ typedef struct shortcircuit_analysis_parameters_struct {
     int initial_voltage_profile_mode;
 } shortcircuit_analysis_parameters;
 
+typedef struct state_estimation_parameters_struct {
+    struct provider_parameters_struct provider_parameters;
+    int voltage_init_mode;
+    int zero_injection_mode;
+    int bus_injection_policy;
+    int duplicate_measurement_policy;
+    int unobservable_policy;
+    int component_mode;
+    double relative_standard_deviation_floor;
+    double residual_threshold;
+    unsigned char write_results_to_network;
+} state_estimation_parameters;
+
 typedef enum {
     OK = 0,
     NOT_OK,

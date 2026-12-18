@@ -19,6 +19,7 @@ relying as much as possible on practical examples.
    flowdecomposition
    dynamic
    shortcircuit
+   stateestimation
    voltage_initializer
    advanced_parameters
    opf
