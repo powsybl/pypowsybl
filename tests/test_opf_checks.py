@@ -13,7 +13,8 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import OpfProblem, Quantity, Target, Variable, catalog
-from pypowsybl.opf.impl.acdc_network_validator import DC_COMPONENTS_GROUNDED, V_DC_CONVERTER_PER_DC_COMPONENT
+from pypowsybl.opf.impl.acdc_network_validator import (DC_COMPONENTS_GROUNDED, NON_EMPTY_NETWORK,
+                                                         V_DC_CONVERTER_PER_DC_COMPONENT)
 
 from opf_networks import create_two_converter_dc_network
 
@@ -88,3 +89,10 @@ def test_built_in_checks_run_before_the_checks_added_by_the_client():
 
     with pytest.raises(ValueError, match=DC_COMPONENTS_GROUNDED):
         pp.opf.run(network, problem)
+
+
+@pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()), pp.opf.run_ac],
+                         ids=['run', 'run_ac'])
+def test_an_empty_network_is_rejected(run_opf):
+    with pytest.raises(ValueError, match=NON_EMPTY_NETWORK):
+        run_opf(pp.network.create_empty())

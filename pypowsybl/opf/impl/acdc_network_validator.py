@@ -13,10 +13,22 @@ from pypowsybl.network import Network
 if TYPE_CHECKING:
     from pypowsybl.opf.impl.problem.problem import Check, OpfProblem
 
+NON_EMPTY_NETWORK = 'Non-empty network'
 DC_LINES_CONNECTED = 'DC lines connected on both sides'
 ONE_DC_NOMINAL_VOLTAGE = 'One nominal voltage per DC component'
 DC_COMPONENTS_GROUNDED = 'A connected ground per DC component'
 V_DC_CONVERTER_PER_DC_COMPONENT = 'A V_DC converter per DC component'
+
+
+def network_is_not_empty(network: Network, problem: 'OpfProblem') -> None:
+    """The network has at least one AC bus or one DC node. The solver aborts the whole process on a network
+    without variables.
+
+    Raises:
+        ValueError: If the network has neither an AC bus nor a DC node.
+    """
+    if network.get_buses().empty and network.get_dc_nodes().empty:
+        raise ValueError(f'{NON_EMPTY_NETWORK}: the network has no AC bus and no DC node')
 
 
 def dc_lines_are_connected(network: Network, problem: 'OpfProblem') -> None:
@@ -83,6 +95,7 @@ def dc_components_have_a_v_dc_converter(network: Network, problem: 'OpfProblem')
 
 
 DEFAULT_CHECKS: 'dict[str, Check]' = {
+    NON_EMPTY_NETWORK: network_is_not_empty,
     DC_LINES_CONNECTED: dc_lines_are_connected,
     ONE_DC_NOMINAL_VOLTAGE: dc_components_have_one_nominal_voltage,
     DC_COMPONENTS_GROUNDED: dc_components_are_grounded,
