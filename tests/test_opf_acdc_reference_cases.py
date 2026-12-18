@@ -437,7 +437,7 @@ def test_transformer_3w_middle_start_lands_on_voltage_not_angle():
     """
     network = pp.network.create_micro_grid_be_network()
     cache = NetworkCache(network)
-    model_parameters = ModelParameters(0.1, False, Bounds(0.8, 1.1), SolverType.IPOPT, {})
+    model_parameters = ModelParameters(0.1, Bounds(0.8, 1.1), SolverType.IPOPT, {})
     model = create_model(SolverType.IPOPT, {})
     variable_context = VariableContext.build(cache, model)
 
@@ -515,7 +515,7 @@ def _add_slack_bus_angle_bounds(network):
     cache = NetworkCache(network)
     model = create_model(SolverType.IPOPT, {})
     variable_context = VariableContext.build(cache, model)
-    model_parameters = ModelParameters(0.1, False, Bounds(0.8, 1.1), SolverType.IPOPT, {})
+    model_parameters = ModelParameters(0.1, Bounds(0.8, 1.1), SolverType.IPOPT, {})
     SlackBusAngleBounds().add(model_parameters, cache, variable_context, model)
     return cache, model, variable_context
 
@@ -653,7 +653,7 @@ def _solve_with_minimize_dc_losses(network):
                        VoltageSourceConverterConstraints(), DcCurrentBalanceConstraints(), DcGroundConstraints(),
                        ConverterSetpointConstraints(frozenset({Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE,
                                                                Quantity.VOLTAGE, Quantity.REACTIVE_POWER}))]
-        model_parameters = ModelParameters(0.1, False, Bounds(0.8, 1.2), SolverType.IPOPT, {})
+        model_parameters = ModelParameters(0.1, Bounds(0.8, 1.2), SolverType.IPOPT, {})
         opf_model = OpfModel.build(cache, model_parameters, variable_bounds, constraints, MinimizeDcLossesFunction())
         opf_model.model.optimize()
         return cache, opf_model
@@ -716,7 +716,7 @@ def _add_voltage_source_converter_power_bounds(network):
     cache = NetworkCache(network)
     model = create_model(SolverType.IPOPT, {})
     variable_context = VariableContext.build(cache, model)
-    model_parameters = ModelParameters(0.1, False, Bounds(0.8, 1.1), SolverType.IPOPT, {})
+    model_parameters = ModelParameters(0.1, Bounds(0.8, 1.1), SolverType.IPOPT, {})
     VoltageSourceConverterPowerBounds().add(model_parameters, cache, variable_context, model)
     return cache, model, variable_context
 

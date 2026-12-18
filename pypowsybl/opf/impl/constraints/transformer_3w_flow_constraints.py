@@ -18,13 +18,15 @@ from pypowsybl.opf.impl.util import Transformer3WRow
 
 
 class Transformer3wFlowConstraints(Constraints):
-    @staticmethod
-    def _create_leg_constraint(leg_r: float, leg_x: float, leg_g: float, leg_b: float, rho: float, alpha: float,
-                               bus_id: str, t3_index: int, leg_index: int, parameters: ModelParameters, network_cache: NetworkCache,
+    def __init__(self, twt_split_shunt_admittance: bool = False) -> None:
+        self._twt_split_shunt_admittance = twt_split_shunt_admittance
+
+    def _create_leg_constraint(self, leg_r: float, leg_x: float, leg_g: float, leg_b: float, rho: float, alpha: float,
+                               bus_id: str, t3_index: int, leg_index: int, network_cache: NetworkCache,
                                variable_context: VariableContext, model: Model) -> None:
         r = leg_r
         x = leg_x
-        if parameters.twt_split_shunt_admittance:
+        if self._twt_split_shunt_admittance:
             g1 = leg_g / 2
             g2 = leg_g / 2
             b1 = leg_b / 2
@@ -72,6 +74,6 @@ class Transformer3wFlowConstraints(Constraints):
                 leg1_index = variable_context.t3_leg1_num_2_index[t3_num]
                 leg2_index = variable_context.t3_leg2_num_2_index[t3_num]
                 leg3_index = variable_context.t3_leg3_num_2_index[t3_num]
-                self._create_leg_constraint(leg1_r, leg1_x, leg1_g, leg1_b, rho1, alpha1, bus1_id, t3_index, leg1_index, parameters, network_cache, variable_context, model)
-                self._create_leg_constraint(leg2_r, leg2_x, leg2_g, leg2_b, rho2, alpha2, bus2_id, t3_index, leg2_index, parameters, network_cache, variable_context, model)
-                self._create_leg_constraint(leg3_r, leg3_x, leg3_g, leg3_b, rho3, alpha3, bus3_id, t3_index, leg3_index, parameters, network_cache, variable_context, model)
+                self._create_leg_constraint(leg1_r, leg1_x, leg1_g, leg1_b, rho1, alpha1, bus1_id, t3_index, leg1_index, network_cache, variable_context, model)
+                self._create_leg_constraint(leg2_r, leg2_x, leg2_g, leg2_b, rho2, alpha2, bus2_id, t3_index, leg2_index, network_cache, variable_context, model)
+                self._create_leg_constraint(leg3_r, leg3_x, leg3_g, leg3_b, rho3, alpha3, bus3_id, t3_index, leg3_index, network_cache, variable_context, model)

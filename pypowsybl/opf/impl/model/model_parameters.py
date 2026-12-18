@@ -24,12 +24,10 @@ class SolverType(Enum):
 class ModelParameters:
     def __init__(self,
                  reactive_bounds_reduction: float,
-                 twt_split_shunt_admittance: bool,
                  default_voltage_bounds: Bounds,
                  solver_type: SolverType,
                  solver_options: dict[str, object]) -> None:
         self._reactive_bounds_reduction = reactive_bounds_reduction
-        self._twt_split_shunt_admittance = twt_split_shunt_admittance
         self._default_voltage_bounds = default_voltage_bounds
         self._solver_type = solver_type
         self._solver_options = solver_options
@@ -37,10 +35,6 @@ class ModelParameters:
     @property
     def reactive_bounds_reduction(self) -> float:
         return self._reactive_bounds_reduction
-
-    @property
-    def twt_split_shunt_admittance(self) -> bool:
-        return self._twt_split_shunt_admittance
 
     @property
     def default_voltage_bounds(self) -> Bounds:

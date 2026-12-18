@@ -93,7 +93,6 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
 
     min_v, max_v = problem.limits.default_voltage_bounds
     model_parameters = ModelParameters(problem.limits.reactive_bounds_reduction,
-                                       problem.model.twt_split_shunt_admittance,
                                        Bounds(min_v, max_v),
                                        parameters.engine,
                                        parameters.engine_options)
@@ -107,13 +106,13 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
                                              VoltageSourceConverterPowerBounds(),
                                              DcNodeVoltageBounds(),
                                              DcLineCurrentBounds()]
-    constraints: list[Constraints] = [BranchFlowConstraints(),
+    constraints: list[Constraints] = [BranchFlowConstraints(problem.model.twt_split_shunt_admittance),
                                       ShuntFlowConstraints(),
                                       StaticVarCompensatorReactiveLimitsConstraints(),
                                       HvdcLineConstraints(),
                                       PowerBalanceConstraints(),
                                       BoundaryLineFlowConstraints(),
-                                      Transformer3wFlowConstraints(),
+                                      Transformer3wFlowConstraints(problem.model.twt_split_shunt_admittance),
                                       DcLineConstraints(),
                                       DcSwitchConstraints(),
                                       VoltageSourceConverterConstraints(),

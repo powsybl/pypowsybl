@@ -21,6 +21,9 @@ R2 = 1.0
 A2 = 0.0
 
 class BranchFlowConstraints(Constraints):
+    def __init__(self, twt_split_shunt_admittance: bool = False) -> None:
+        self._twt_split_shunt_admittance = twt_split_shunt_admittance
+
     @staticmethod
     def add_closed_branch_constraint(a1: float, b1: float, b2: float, g1: float, g2: float, ksi: float, model: Model,
                                      p1_var: float, p2_var: float, ph1_var: float,
@@ -131,7 +134,7 @@ class BranchFlowConstraints(Constraints):
 
         for transfo_num, t_row in enumerate(cast(list[Transformer2WRow], network_cache.transformers_2w.itertuples(index=True))):
             r, x, g, b, rho, alpha = t_row.r_at_current_tap, t_row.x_at_current_tap, t_row.g_at_current_tap, t_row.b_at_current_tap, t_row.rho, t_row.alpha
-            if parameters.twt_split_shunt_admittance:
+            if self._twt_split_shunt_admittance:
                 g1 = g / 2
                 g2 = g / 2
                 b1 = b / 2
