@@ -16,7 +16,7 @@ from pypowsybl.network import Network
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.network_statistics import NetworkStatistics
-from pypowsybl.opf.impl.settings import WriteBack
+from pypowsybl.opf.impl.settings import Settings, Verbosity, WriteBack
 from pypowsybl.opf.impl.translator import Translation
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ def is_converged(status: poi.TerminationStatusCode) -> bool:
     return status in (poi.TerminationStatusCode.OPTIMAL, poi.TerminationStatusCode.LOCALLY_SOLVED)
 
 
-def solve(network: Network, translation: Translation, write_back: WriteBack) -> SolveOutcome:
+def solve(network: Network, translation: Translation, settings: Settings) -> SolveOutcome:
     """Build the optimization model of a translated problem, solve it, and write the solution back to the
     network as the write back rule says."""
     with NetworkCache(network) as network_cache:
@@ -39,31 +39,34 @@ def solve(network: Network, translation: Translation, write_back: WriteBack) -> 
         opf_model = OpfModel.build(network_cache, model_parameters, translation.variable_bounds,
                                    translation.constraints, translation.cost_function)
 
+        normal = settings.verbosity == Verbosity.NORMAL
         network_stats = NetworkStatistics(network_cache)
-        network_stats.add(ElementType.GENERATOR, 'target_v')
-        network_stats.add(ElementType.BATTERY, 'target_v')
-        network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_v')
-        network_stats.add(ElementType.GENERATOR, 'target_p')
-        network_stats.add(ElementType.BATTERY, 'target_p')
-        network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_p')
+        if normal:
+            network_stats.add(ElementType.GENERATOR, 'target_v')
+            network_stats.add(ElementType.BATTERY, 'target_v')
+            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_v')
+            network_stats.add(ElementType.GENERATOR, 'target_p')
+            network_stats.add(ElementType.BATTERY, 'target_p')
+            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_p')
 
         logger.info(f"Starting optimization with {model_parameters.solver_type.name}...")
         start = time.perf_counter()
 
-        opf_model.model.set_model_attribute(poi.ModelAttribute.Silent, False)
         opf_model.model.optimize()
         status = opf_model.model.get_model_attribute(poi.ModelAttribute.TerminationStatus)
 
         logger.info(f"Optimization ends with status {status.name} in {time.perf_counter() - start:.3f} seconds.")
 
         # for debugging
-        opf_model.analyze_violations(model_parameters)
+        if normal:
+            opf_model.analyze_violations(model_parameters)
 
         objective = opf_model.model.get_model_attribute(poi.ModelAttribute.ObjectiveValue)
         converged = is_converged(status)
-        if converged and write_back == WriteBack.ON_SUCCESS:
+        if converged and settings.write_back == WriteBack.ON_SUCCESS:
             opf_model.update_network()
 
-        network_stats.print()
+        if normal:
+            network_stats.print()
 
         return SolveOutcome(status, objective)

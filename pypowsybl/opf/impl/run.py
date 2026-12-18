@@ -41,10 +41,10 @@ def run(network: Network,
     if problem.limits.default_voltage_bounds is None:
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
 
-    translation = translate(problem, parameters)
+    translation = translate(problem, parameters, settings.verbosity)
     for check in problem.checks.values():
         check(network, problem)
-    outcome = solve(network, translation, settings.write_back)
+    outcome = solve(network, translation, settings)
 
     return OpfResult(converged=is_converged(outcome.status),
                      status=outcome.status.name,

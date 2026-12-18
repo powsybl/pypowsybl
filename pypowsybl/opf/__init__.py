@@ -14,7 +14,7 @@ from .impl.problem import AcDcModel, Fixed, Limits, NetworkModel, OpfProblem, Pe
 from . import catalog
 from .impl.result import OpfResult
 from .impl.run import run
-from .impl.settings import Settings, WriteBack, get_settings, set_settings
+from .impl.settings import Settings, Verbosity, WriteBack, get_settings, set_settings
 from .impl.solve_parameters import SolveParameters
 from .impl.target import Quantity, Target
 from .impl import bounds, constraints, costs, model
@@ -36,6 +36,7 @@ __all__ = [
     'SolveParameters',
     'Settings',
     'WriteBack',
+    'Verbosity',
     'OpfResult',
     'get_settings',
     'set_settings',

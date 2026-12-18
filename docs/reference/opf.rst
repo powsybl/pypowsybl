@@ -96,6 +96,7 @@ Settings
    :template: autosummary/class_without_members.rst
 
     WriteBack
+    Verbosity
 
 Global settings, used by :func:`run` when no settings are passed:
 

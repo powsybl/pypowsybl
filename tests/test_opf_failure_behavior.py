@@ -53,8 +53,8 @@ def test_run_ac_restores_per_unit_when_the_solve_raises(monkeypatch):
     the point is the teardown, not the error."""
     real_create_model = opf_model_module.create_model
 
-    def broken_create_model(solver_type, solver_options):
-        model = real_create_model(solver_type, solver_options)
+    def broken_create_model(solver_type, solver_options, verbosity):
+        model = real_create_model(solver_type, solver_options, verbosity)
         def raising_optimize():
             raise RuntimeError("stubbed solver failure")
         model.optimize = raising_optimize

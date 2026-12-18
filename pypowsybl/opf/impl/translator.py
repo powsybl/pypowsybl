@@ -37,6 +37,7 @@ from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_bounds import VariableBounds
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 from pypowsybl.opf.impl.problem import AcDcModel, ControlTreatment, Fixed, OpfProblem, Penalized, Variable
+from pypowsybl.opf.impl.settings import Verbosity
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.util import ConverterStationRow
@@ -66,7 +67,8 @@ class Translation:
     cost_function: CostFunction
 
 
-def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
+def translate(problem: OpfProblem, parameters: SolveParameters,
+              verbosity: Verbosity = Verbosity.NORMAL) -> Translation:
     """Translate a problem whose fallbacks are resolved (``limits.default_voltage_bounds`` is set).
 
     Raises:
@@ -87,7 +89,8 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
     model_parameters = ModelParameters(problem.limits.reactive_bounds_reduction,
                                        Bounds(min_v, max_v),
                                        parameters.engine,
-                                       parameters.engine_options)
+                                       parameters.engine_options,
+                                       verbosity)
     variable_bounds: list[VariableBounds] = [BusVoltageBounds(),
                                              GeneratorPowerBounds(),
                                              BatteryPowerBounds(),
@@ -98,7 +101,7 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
                                              DcNodeVoltageBounds(),
                                              DcLineCurrentBounds()]
     variable_bounds += problem.model.structural_bounds()
-    constraints: list[Constraints] = problem.model.physics_equations()
+    constraints: list[Constraints] = list(problem.model.physics_equations())
     if LINE_CURRENT in problem.limits.enforced:
         constraints.append(CurrentLimitConstraints())
     fixed = frozenset(target.quantity for target, treatment in problem.controls.items()

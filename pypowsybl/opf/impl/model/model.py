@@ -14,6 +14,7 @@ import numpy as np
 import pyoptinterface as poi
 
 from pypowsybl.opf.impl.model.model_parameters import SolverType
+from pypowsybl.opf.impl.settings import Verbosity
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +46,17 @@ class Model(Protocol):
 
 
 class IpoptModel(Model):
-    def __init__(self) -> None:
+    def __init__(self, verbosity: Verbosity = Verbosity.NORMAL) -> None:
         from pyoptinterface import ipopt
         self._model = ipopt.Model()
-        self._model.set_raw_parameter("print_user_options", "yes")
-        self._model.set_raw_parameter("print_advanced_options", "yes")
-        self._model.set_model_attribute(poi.ModelAttribute.Silent, False)
+        if verbosity == Verbosity.SILENT:
+            # sb=yes suppresses the Ipopt banner, which Silent alone does not.
+            self._model.set_raw_parameter("sb", "yes")
+            self._model.set_model_attribute(poi.ModelAttribute.Silent, True)
+        else:
+            self._model.set_raw_parameter("print_user_options", "yes")
+            self._model.set_raw_parameter("print_advanced_options", "yes")
+            self._model.set_model_attribute(poi.ModelAttribute.Silent, False)
 
     def set_raw_parameter(self, name: str, value: Any) -> None:
         self._model.set_raw_parameter(name, value)
@@ -90,9 +96,10 @@ class IpoptModel(Model):
 
 
 class KnitroModel(Model):
-    def __init__(self) -> None:
+    def __init__(self, verbosity: Verbosity = Verbosity.NORMAL) -> None:
         from pyoptinterface import knitro
         self._model = knitro.Model()
+        self._model.set_model_attribute(poi.ModelAttribute.Silent, verbosity == Verbosity.SILENT)
 
     def set_raw_parameter(self, name: str, value: Any) -> None:
         self._model.set_raw_parameter(name, value)
@@ -131,11 +138,12 @@ class KnitroModel(Model):
         self._model.optimize()
 
 
-def create_model(solver_type: SolverType, solver_options: dict[str, object]) -> Model:
+def create_model(solver_type: SolverType, solver_options: dict[str, object],
+                 verbosity: Verbosity = Verbosity.NORMAL) -> Model:
     if solver_type == SolverType.IPOPT:
-        model: Model = IpoptModel()
+        model: Model = IpoptModel(verbosity)
     elif solver_type == SolverType.KNITRO:
-        model = KnitroModel()
+        model = KnitroModel(verbosity)
     else:
         raise ValueError(f"Unsupported solver type: {solver_type}")
 
@@ -144,6 +152,7 @@ def create_model(solver_type: SolverType, solver_options: dict[str, object]) -> 
         try:
             model.set_raw_parameter(str(name), value)
         except Exception as e:
-            logger.warning(f"Failed to set solver parameter '{name}' to '{value}': {e}")
+            logger.log(logging.DEBUG if verbosity == Verbosity.SILENT else logging.WARNING,
+                       f"Failed to set solver parameter '{name}' to '{value}': {e}")
 
     return model

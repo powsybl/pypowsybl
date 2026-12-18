@@ -5,9 +5,11 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import logging
 from enum import Enum
 
 from pypowsybl.opf.impl.model.bounds import Bounds
+from pypowsybl.opf.impl.settings import Verbosity
 
 
 class SolverType(Enum):
@@ -26,11 +28,13 @@ class ModelParameters:
                  reactive_bounds_reduction: float,
                  default_voltage_bounds: Bounds,
                  solver_type: SolverType,
-                 solver_options: dict[str, object]) -> None:
+                 solver_options: dict[str, object],
+                 verbosity: Verbosity = Verbosity.NORMAL) -> None:
         self._reactive_bounds_reduction = reactive_bounds_reduction
         self._default_voltage_bounds = default_voltage_bounds
         self._solver_type = solver_type
         self._solver_options = solver_options
+        self._verbosity = verbosity
 
     @property
     def reactive_bounds_reduction(self) -> float:
@@ -47,3 +51,16 @@ class ModelParameters:
     @property
     def solver_options(self) -> dict[str, object]:
         return self._solver_options
+
+    @property
+    def verbosity(self) -> Verbosity:
+        return self._verbosity
+
+    def diagnostic_level(self, level: int) -> int:
+        """Return the level at which a component logs a diagnostic of the given level.
+
+        The level is unchanged in normal verbosity. In silent verbosity, what is below ERROR drops to DEBUG.
+        """
+        if self._verbosity == Verbosity.SILENT and level < logging.ERROR:
+            return logging.DEBUG
+        return level

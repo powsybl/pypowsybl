@@ -243,6 +243,9 @@ Settings
 
 - ``write_back``: when the solution is written back to the network. With ``WriteBack.ON_SUCCESS``, the default, it is
   written when the solve converges. With ``WriteBack.NEVER``, the network is left unchanged;
+- ``verbosity``: how much the run writes. ``Verbosity.NORMAL``, the default, keeps the output of the solver and the
+  logs as they are. ``Verbosity.SILENT`` removes all output of the solver; of the logs of the framework, only the
+  errors remain;
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
   the problem sets them. (0.8, 1.1) by default.
 

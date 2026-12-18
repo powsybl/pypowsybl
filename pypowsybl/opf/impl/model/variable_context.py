@@ -13,6 +13,7 @@ from typing import Any, cast
 from pypowsybl.opf.impl.model.model import Model
 from pypowsybl.opf.impl.model.bounds import Bounds
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
+from pypowsybl.opf.impl.settings import Verbosity
 from pypowsybl.opf.impl.util import TRACE_LEVEL, HvdcRow
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ class VariableContext:
 
 
     @staticmethod
-    def build(network_cache: NetworkCache, model: Model) -> 'VariableContext':
+    def build(network_cache: NetworkCache, model: Model, verbosity: Verbosity = Verbosity.NORMAL) -> 'VariableContext':
         bus_count = len(network_cache.buses)
         dc_node_count = len(network_cache.dc_nodes)
         v_vars = model.add_m_variables(bus_count, name="v")
@@ -129,7 +130,9 @@ class VariableContext:
         bat_q_vars = model.add_m_variables(len(bat_q_nums), name="bat_q")
 
         if too_small_q_bounds_generator_ids:
-            logger.warning(f"{len(too_small_q_bounds_generator_ids)} generators|batteries have too small reactive power bounds")
+            logger.log(
+                logging.DEBUG if verbosity == Verbosity.SILENT else logging.WARNING,
+                f"{len(too_small_q_bounds_generator_ids)} generators|batteries have too small reactive power bounds")
 
         shunt_nums: list[int] = []
         shunt_count = len(network_cache.shunts)

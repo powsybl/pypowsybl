@@ -64,8 +64,8 @@ class Bounds:
         return Bounds(row.min_q_at_target_p, row.max_q_at_target_p)
 
     @staticmethod
-    def fix(id:str, lb: float, ub: float) -> tuple[float, float]:
+    def fix(id:str, lb: float, ub: float, log_level: int = logging.WARNING) -> tuple[float, float]:
         if lb > ub:
-            logger.warning(f"{id}, lower bound {lb} is greater than upper bound {ub}")
+            logger.log(log_level, f"{id}, lower bound {lb} is greater than upper bound {ub}")
             return ub, lb
         return lb, ub

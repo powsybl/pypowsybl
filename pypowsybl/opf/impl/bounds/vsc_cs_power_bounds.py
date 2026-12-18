@@ -28,7 +28,7 @@ class VscCsPowerBounds(VariableBounds):
                 logger.log(TRACE_LEVEL,
                            f"Add active power bounds {p_bounds} to VSC converter station '{row.Index}' (num={vsc_cs_num})")
                 model.set_variable_bounds(variable_context.vsc_cs_p_vars[vsc_cs_num],
-                                          *Bounds.fix(row.Index, p_bounds.min_value, p_bounds.max_value))
+                                          *Bounds.fix(row.Index, p_bounds.min_value, p_bounds.max_value, parameters.diagnostic_level(logging.WARNING)))
 
                 q_bounds = Bounds.get_reactive_power_bounds(row).reduce(
                     parameters.reactive_bounds_reduction).mirror()
@@ -38,4 +38,4 @@ class VscCsPowerBounds(VariableBounds):
                     logger.error(
                         f"Too tight reactive power bounds {q_bounds} for VSC converter station '{row.Index}' (num={vsc_cs_num})")
                 model.set_variable_bounds(variable_context.vsc_cs_q_vars[vsc_cs_num],
-                                          *Bounds.fix(row.Index, q_bounds.min_value, q_bounds.max_value))
+                                          *Bounds.fix(row.Index, q_bounds.min_value, q_bounds.max_value, parameters.diagnostic_level(logging.WARNING)))

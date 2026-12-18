@@ -17,25 +17,41 @@ class WriteBack(Enum):
     NEVER = "NEVER"
 
 
+class Verbosity(Enum):
+    """How much a run writes on its output and in the logs.
+
+    Members:
+        NORMAL: the solver prints its progress and the framework logs as usual.
+        SILENT: the solver prints nothing; of the framework's own logs, only the errors remain.
+    """
+    NORMAL = "NORMAL"
+    SILENT = "SILENT"
+
+
 @dataclass(frozen=True)
 class Settings:
     """How the framework acts, and fallbacks for missing network data.
 
     Attributes:
         write_back: When the solution is written back to the network.
+        verbosity: How much the run writes: ``Verbosity.NORMAL`` (the default), or ``Verbosity.SILENT`` for no output
+            from the solver and only the error logs of the framework.
         default_voltage_bounds: Voltage bounds (min, max) in per unit for buses whose voltage level has none,
             unless the problem sets them.
 
     Raises:
-        TypeError: if write_back is not a WriteBack member, or if default_voltage_bounds is not a pair.
+        TypeError: if write_back is not a WriteBack member, if verbosity is not a Verbosity member, or if default_voltage_bounds is not a pair.
         ValueError: if a bound of default_voltage_bounds is not finite.
     """
     write_back: WriteBack = WriteBack.ON_SUCCESS
+    verbosity: Verbosity = Verbosity.NORMAL
     default_voltage_bounds: tuple[float, float] = (0.8, 1.1)
 
     def __post_init__(self) -> None:
         if not isinstance(self.write_back, WriteBack):
             raise TypeError(f"write_back must be a WriteBack member, got {self.write_back!r}")
+        if not isinstance(self.verbosity, Verbosity):
+            raise TypeError(f"verbosity must be a Verbosity member, got {self.verbosity!r}")
         bounds = self.default_voltage_bounds
         if not (isinstance(bounds, (tuple, list)) and len(bounds) == 2
                 and all(isinstance(bound, Real) and not isinstance(bound, bool) for bound in bounds)):
