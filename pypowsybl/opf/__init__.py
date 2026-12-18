@@ -10,7 +10,7 @@ from .impl.opf import OptimalPowerFlow, run_ac
 from .impl.parameters import OptimalPowerFlowParameters, OptimalPowerFlowMode
 from .impl.model.cost_function import CostFunction
 from .impl.model.model_parameters import SolverType
-from .impl.problem import AcDcModel, Limits, NetworkModel, OpfProblem, Penalized, Variable
+from .impl.problem import AcDcModel, Fixed, Limits, NetworkModel, OpfProblem, Penalized, Variable
 from . import catalog
 from .impl.result import OpfResult
 from .impl.run import run
@@ -26,6 +26,7 @@ __all__ = [
     'OpfProblem',
     'Penalized',
     'Variable',
+    'Fixed',
     'Limits',
     'NetworkModel',
     'AcDcModel',

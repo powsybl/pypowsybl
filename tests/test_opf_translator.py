@@ -34,7 +34,7 @@ from pypowsybl.opf.impl.model.model import create_model
 from pypowsybl.opf.impl.model.model_parameters import SolverType
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.problem import OpfProblem, Penalized, predefined_problems
+from pypowsybl.opf.impl.problem import Fixed, OpfProblem, Penalized, predefined_problems
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.translator import translate
@@ -110,10 +110,14 @@ def test_objective_of_a_predefined_problem_is_the_legacy_objective(create_networ
                                create_legacy_cost().create(network_cache, variable_context))
 
 
+CONVERTER_DC_VOLTAGE = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)
+CONVERTER_REACTIVE_POWER = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)
+
 CONTROL_TARGETS = [Target(family, quantity)
                    for family in (ElementType.GENERATOR, ElementType.BATTERY, ElementType.VSC_CONVERTER_STATION,
                                   ElementType.VOLTAGE_SOURCE_CONVERTER)
-                   for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)]
+                   for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)] + [CONVERTER_DC_VOLTAGE,
+                                                                               CONVERTER_REACTIVE_POWER]
 
 
 def objective(problem: OpfProblem, network_cache: NetworkCache, variable_context: VariableContext) -> poi.ExprBuilder:
@@ -176,3 +180,67 @@ def test_objective_adds_the_cost_function_to_the_penalties(create_network):
         assert_same_polynomial(objective(problem, network_cache, variable_context),
                                sum_of(MinimizeAgainstReferenceCostFunction().create(network_cache, variable_context),
                                       MinimizeDcLossesFunction().create(network_cache, variable_context)))
+
+
+# Voltage source converters in P_PCC and V_DC modes, none or one of them regulating its AC voltage.
+CONVERTER_NETWORKS = [pp.network.create_ac_dc_bipolar_network, create_ac_dc_bipolar_with_voltage_regulator_on]
+
+CONVERTER_PENALTY = Penalized(linear=2.0, quadratic=3.0)
+
+
+def add_converter_penalty(expected: poi.ExprBuilder, delta: poi.ExprBuilder) -> None:
+    expected += CONVERTER_PENALTY.quadratic * delta * delta
+    expected += CONVERTER_PENALTY.linear * delta
+
+
+@pytest.mark.parametrize('create_network', CONVERTER_NETWORKS, ids=lambda f: f.__name__)
+def test_dc_voltage_penalty_is_the_deviation_of_v_dc_converters_from_target_v_dc(create_network):
+    with NetworkCache(create_network()) as network_cache:
+        variable_context = VariableContext.build(network_cache, create_model(SolverType.IPOPT, {}))
+        expected = poi.ExprBuilder()
+        penalized_converters = 0
+        for row in network_cache.voltage_source_converters.itertuples(index=False):
+            if row.bus1_id and row.control_mode == 'V_DC':
+                delta = poi.ExprBuilder()
+                delta += variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node1_id)]
+                delta -= variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node2_id)]
+                delta -= row.target_v_dc
+                add_converter_penalty(expected, delta)
+                penalized_converters += 1
+        assert penalized_converters > 0
+
+        assert_same_polynomial(objective(OpfProblem(controls={CONVERTER_DC_VOLTAGE: CONVERTER_PENALTY}),
+                                         network_cache, variable_context),
+                               expected)
+
+
+@pytest.mark.parametrize('create_network', CONVERTER_NETWORKS, ids=lambda f: f.__name__)
+def test_reactive_power_penalty_is_the_deviation_of_converters_without_voltage_regulation_from_target_q(
+        create_network):
+    with NetworkCache(create_network()) as network_cache:
+        variable_context = VariableContext.build(network_cache, create_model(SolverType.IPOPT, {}))
+        expected = poi.ExprBuilder()
+        penalized_converters = 0
+        for conv_num, row in enumerate(network_cache.voltage_source_converters.itertuples(index=False)):
+            if row.bus1_id and not row.voltage_regulator_on:
+                delta = poi.ExprBuilder()
+                delta += variable_context.conv_q_vars[conv_num]
+                delta -= row.target_q
+                add_converter_penalty(expected, delta)
+                penalized_converters += 1
+        assert penalized_converters > 0
+
+        assert_same_polynomial(objective(OpfProblem(controls={CONVERTER_REACTIVE_POWER: CONVERTER_PENALTY}),
+                                         network_cache, variable_context),
+                               expected)
+
+
+@pytest.mark.parametrize('create_network', CONVERTER_NETWORKS, ids=lambda f: f.__name__)
+def test_fixed_control_adds_no_penalty(create_network):
+    with NetworkCache(create_network()) as network_cache:
+        variable_context = VariableContext.build(network_cache, create_model(SolverType.IPOPT, {}))
+        problem = OpfProblem(controls={Target(ElementType.VOLTAGE_SOURCE_CONVERTER, quantity): Fixed()
+                                       for quantity in (Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE,
+                                                        Quantity.VOLTAGE, Quantity.REACTIVE_POWER)})
+
+        assert canonical_form(objective(problem, network_cache, variable_context)) == ({}, {}, 0.0)

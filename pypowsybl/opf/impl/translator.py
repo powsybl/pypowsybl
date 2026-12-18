@@ -43,7 +43,7 @@ from pypowsybl.opf.impl.model.model_parameters import ModelParameters
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_bounds import VariableBounds
 from pypowsybl.opf.impl.model.variable_context import VariableContext
-from pypowsybl.opf.impl.problem import AcDcModel, ControlTreatment, OpfProblem, Penalized, Variable
+from pypowsybl.opf.impl.problem import AcDcModel, ControlTreatment, Fixed, OpfProblem, Penalized, Variable
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
 from pypowsybl.opf.impl.target import Quantity, Target
 from pypowsybl.opf.impl.util import ConverterStationRow
@@ -53,9 +53,15 @@ LINE_CURRENT = Target(ElementType.LINE, Quantity.CURRENT)
 # Limits that can be added to those always enforced.
 _OPTIONAL_LIMITS = {LINE_CURRENT}
 
-_CONTROLLED_FAMILIES = {ElementType.GENERATOR, ElementType.BATTERY, ElementType.VSC_CONVERTER_STATION,
-                        ElementType.VOLTAGE_SOURCE_CONVERTER}
-_CONTROLLED_QUANTITIES = {Quantity.ACTIVE_POWER, Quantity.VOLTAGE}
+# Quantities and treatments accepted for the controls of each family.
+_ACCEPTED_CONTROLS: dict[ElementType, tuple[frozenset[Quantity], tuple[type, ...]]] = {
+    ElementType.GENERATOR: (frozenset({Quantity.ACTIVE_POWER, Quantity.VOLTAGE}), (Penalized, Variable)),
+    ElementType.BATTERY: (frozenset({Quantity.ACTIVE_POWER, Quantity.VOLTAGE}), (Penalized, Variable)),
+    ElementType.VSC_CONVERTER_STATION: (frozenset({Quantity.ACTIVE_POWER, Quantity.VOLTAGE}), (Penalized, Variable)),
+    ElementType.VOLTAGE_SOURCE_CONVERTER: (frozenset({Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE, Quantity.VOLTAGE,
+                                                      Quantity.REACTIVE_POWER}),
+                                           (Penalized, Variable, Fixed)),
+}
 
 
 @dataclass
@@ -73,15 +79,14 @@ def translate(problem: OpfProblem, parameters: SolveParameters) -> Translation:
     Raises:
         ValueError: if the problem uses a limit, a control or a network model that cannot be translated.
     """
+    for target, treatment in problem.controls.items():
+        _check_control(target, treatment)
     if not isinstance(problem.model, AcDcModel):
         raise ValueError(f"Unsupported network model: {type(problem.model).__name__}")
     unsupported_limits = problem.limits.enforced - _OPTIONAL_LIMITS
     if unsupported_limits:
         raise ValueError(f"Only {_describe(LINE_CURRENT)} can be added to the enforced limits, got "
                          f"{', '.join(sorted(_describe(target) for target in unsupported_limits))}")
-    for target in problem.controls:
-        if target.family not in _CONTROLLED_FAMILIES or target.quantity not in _CONTROLLED_QUANTITIES:
-            raise ValueError(f"Unsupported control: {_describe(target)}")
     if problem.limits.default_voltage_bounds is None:
         raise ValueError("Default voltage bounds must be resolved before the translation")
 
@@ -123,6 +128,19 @@ def _describe(target: Target) -> str:
     return f"{target.family.name} {target.quantity.name}"
 
 
+def _check_control(target: Target, treatment: Any) -> None:
+    # treatment is Any: a problem built by hand may hold anything, which is what this check is for.
+    if target.family not in _ACCEPTED_CONTROLS:
+        raise ValueError(f"Unsupported control: {_describe(target)}")
+    quantities, treatment_types = _ACCEPTED_CONTROLS[target.family]
+    if target.quantity not in quantities:
+        raise ValueError(f"Unsupported control: {_describe(target)}")
+    if not isinstance(treatment, treatment_types):
+        names = [treatment_type.__name__ for treatment_type in treatment_types]
+        raise ValueError(f"The treatment of the control {_describe(target)} must be an instance of "
+                         f"{', '.join(names[:-1])} or {names[-1]}, got {treatment!r}")
+
+
 def _add_penalty(cost: ExprBuilder, penalty: Penalized, delta: ExprBuilder) -> None:
     if penalty.quadratic:
         cost += penalty.quadratic * delta * delta
@@ -148,9 +166,11 @@ class ProblemCostFunction(CostFunction):
     - active power: connected generators and batteries, rectifier VSC converter stations, voltage source converters
       in ``P_PCC`` control mode;
     - voltage: connected generators, batteries and VSC converter stations with ``voltage_regulator_on``, and voltage
-      source converters with ``voltage_regulator_on``, on the bus of their AC side.
+      source converters with ``voltage_regulator_on``, on the bus of their AC side;
+    - DC voltage: voltage source converters in ``V_DC`` control mode, connected on their AC side;
+    - reactive power: voltage source converters without ``voltage_regulator_on``, connected on their AC side.
 
-    A ``Variable`` control, or a control missing from the problem, adds nothing.
+    A ``Variable`` or ``Fixed`` control, or a control missing from the problem, adds nothing.
     """
 
     def __init__(self, controls: dict[Target, ControlTreatment], cost_function: Optional[CostFunction]) -> None:
@@ -173,14 +193,8 @@ class ProblemCostFunction(CostFunction):
         target = Target(family, quantity)
         if target not in self._controls:
             return None
-        match self._controls[target]:
-            case Penalized() as penalty:
-                return penalty
-            case Variable():
-                return None
-            case treatment:
-                raise ValueError(f"The treatment of the control {_describe(target)} must be a Penalized or a "
-                                 f"Variable instance, got {treatment!r}")
+        treatment = self._controls[target]
+        return treatment if isinstance(treatment, Penalized) else None
 
     def _add_generator_penalties(self, cost: ExprBuilder, network_cache: NetworkCache,
                                  variable_context: VariableContext) -> None:
@@ -237,7 +251,9 @@ class ProblemCostFunction(CostFunction):
         # conv_p_vars and target_p are both in load sign convention at the AC terminal (point of common coupling):
         # positive when the converter absorbs active power from the AC network.
         p_penalty = self._penalty(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)
+        v_dc_penalty = self._penalty(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)
         v_penalty = self._penalty(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.VOLTAGE)
+        q_penalty = self._penalty(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)
         for conv_num, row in enumerate(network_cache.voltage_source_converters.itertuples()):
             if not row.bus1_id:
                 continue
@@ -246,6 +262,18 @@ class ProblemCostFunction(CostFunction):
                 delta += variable_context.conv_p_vars[conv_num]
                 delta -= row.target_p
                 _add_penalty(cost, p_penalty, delta)
+            if v_dc_penalty is not None and row.control_mode == 'V_DC':
+                # DC voltage across the converter, from dc_node1 to dc_node2.
+                delta = poi.ExprBuilder()
+                delta += variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node1_id)]
+                delta -= variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node2_id)]
+                delta -= row.target_v_dc
+                _add_penalty(cost, v_dc_penalty, delta)
             if v_penalty is not None and row.voltage_regulator_on:
                 _add_penalty(cost, v_penalty,
                              _voltage_delta(network_cache, variable_context, row.bus1_id, row.target_v_ac))
+            if q_penalty is not None and not row.voltage_regulator_on:
+                delta = poi.ExprBuilder()
+                delta += variable_context.conv_q_vars[conv_num]
+                delta -= row.target_q
+                _add_penalty(cost, q_penalty, delta)
