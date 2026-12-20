@@ -12,15 +12,15 @@ from pypowsybl.opf.impl.problem.controls import ControlTreatment, Fixed, Penaliz
 from pypowsybl.opf.impl.problem.problem import Limits, OpfProblem
 from pypowsybl.opf.impl.target import Quantity, Target
 
-_UNIT_CONTROL_TARGETS = [Target(family, quantity)
-                         for family in (ElementType.GENERATOR,
-                                        ElementType.BATTERY,
-                                        ElementType.VSC_CONVERTER_STATION)
-                         for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE)]
+_UNIT_CONTROL_TARGETS = tuple(Target(family, quantity)
+                              for family in (ElementType.GENERATOR,
+                                             ElementType.BATTERY,
+                                             ElementType.VSC_CONVERTER_STATION)
+                              for quantity in (Quantity.ACTIVE_POWER, Quantity.VOLTAGE))
 
-_CONVERTER_SETPOINTS = [Target(ElementType.VOLTAGE_SOURCE_CONVERTER, quantity)
-                        for quantity in (Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE, Quantity.VOLTAGE,
-                                         Quantity.REACTIVE_POWER)]
+_CONVERTER_SETPOINTS = tuple(Target(ElementType.VOLTAGE_SOURCE_CONVERTER, quantity)
+                             for quantity in (Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE, Quantity.VOLTAGE,
+                                              Quantity.REACTIVE_POWER))
 
 # Each predefined problem reproduces exactly the objective and the limits of a mode of the legacy entry point run_ac,
 # which the documentation no longer presents: loadflow() is the LOADFLOW mode, redispatching() the REDISPATCHING mode
@@ -47,11 +47,15 @@ def redispatching() -> OpfProblem:
     voltage of generators and VSC converter stations from their setpoints. The controls of batteries are free; the
     setpoints of voltage source converters are held."""
     controls: dict[Target, ControlTreatment] = {target: Variable() for target in _UNIT_CONTROL_TARGETS}
-    for family in (ElementType.GENERATOR, ElementType.VSC_CONVERTER_STATION):
-        controls[Target(family, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
-        controls[Target(family, Quantity.VOLTAGE)] = Penalized(quadratic=1.0)
+    controls[Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
+    controls[Target(ElementType.GENERATOR, Quantity.VOLTAGE)] = Penalized(quadratic=1.0)
+    controls[Target(ElementType.VSC_CONVERTER_STATION, Quantity.ACTIVE_POWER)] = Penalized(linear=1.0, quadratic=1.0)
+    controls[Target(ElementType.VSC_CONVERTER_STATION, Quantity.VOLTAGE)] = Penalized(quadratic=1.0)
+    limits = Limits(enforced={Target(ElementType.LINE, Quantity.CURRENT)},
+                    reactive_bounds_reduction=0.1,
+                    default_voltage_bounds=None)
     return OpfProblem(controls=_with_converter_setpoints_fixed(controls),
-                      limits=Limits(enforced={Target(ElementType.LINE, Quantity.CURRENT)}),
+                      limits=limits,
                       checks=dict(DEFAULT_CHECKS))
 
 

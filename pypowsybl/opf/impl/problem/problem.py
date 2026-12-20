@@ -50,8 +50,8 @@ class OpfProblem:
 
     Attributes:
         cost_function: What is minimized besides the control penalties, or None.
-        controls: Treatment of each control, ``Penalized``, ``Variable`` or ``Fixed`` (voltage source converters
-            only), keyed by its target. A control missing from this dictionary is free, as with ``Variable``.
+        controls: Treatment of each control, ``Penalized``, ``Variable`` or ``Fixed``, keyed by its target.
+          A control missing from this dictionary is free, as with ``Variable``.
         limits: Optional limits enforced, and fallbacks for limits the network does not give.
         model: Network equations solved.
         checks: Checks of the network, keyed by their title. They run in the order of the dictionary, before the

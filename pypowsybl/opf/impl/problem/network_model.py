@@ -16,8 +16,7 @@ class NetworkModel(ABC):
 
     The model provides the equations of the network and its structural bounds, the bounds that are part of the
     formulation, such as the angle reference. It provides neither the limits, nor the controls, nor the numerical
-    safeguards: the problem and the solve parameters add them. A subclass that does not provide both methods cannot
-    be instantiated.
+    safeguards: the problem and the solve parameters add them.
     """
 
     @abstractmethod

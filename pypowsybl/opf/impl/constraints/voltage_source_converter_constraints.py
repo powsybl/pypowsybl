@@ -14,8 +14,8 @@ from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
 class VoltageSourceConverterConstraints(Constraints):
-    """Losses and power balance of voltage source converters. Their setpoints are not part of the model: the
-    controls of the problem hold them."""
+    """Losses and power balance of voltage source converters. Their setpoints are parts of the
+    controls of the problem."""
 
     def add(self, parameters: ModelParameters, network_cache: NetworkCache, variable_context: VariableContext,
             model: Model) -> None:
