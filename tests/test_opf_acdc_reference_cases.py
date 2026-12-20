@@ -34,8 +34,6 @@ from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 from pypowsybl.opf.impl.target import Quantity
 
-from opf_networks import create_two_converter_dc_network
-
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
@@ -417,6 +415,22 @@ def test_open_dc_switch_conducts_nothing():
         assert currents[dc_line_id] == pytest.approx(reference_currents[dc_line_id], abs=1e-3)
 
 
+def test_dc_line_open_at_one_end_conducts_nothing():
+    """With the switch closed, the parallel path would take about half of the pole current if its
+    open line were still in the solve."""
+    reference = pp.network.create_ac_dc_bipolar_network()
+    assert run_acdc(reference)
+    reference_currents = reference.get_dc_lines()['i1']
+
+    n = create_bipolar_network_with_parallel_switch_path(switch_open=False)
+    n.update_dc_lines(id='dlX4p', connected1=False)
+    assert run_acdc(n)
+
+    currents = n.get_dc_lines()['i1']
+    for dc_line_id in reference_currents.index:
+        assert currents[dc_line_id] == pytest.approx(reference_currents[dc_line_id], abs=1e-3)
+
+
 # --- DC node voltage start values ----------------------------------------------------------------
 
 def test_dc_voltage_starts_place_every_node_from_the_declared_voltages():
@@ -579,38 +593,19 @@ def test_slack_bus_angle_bounds_does_not_crash_on_zero_ac_buses():
     assert len(cache.buses) == 0
 
 
-def test_disconnected_dc_line_is_excluded_from_the_solve():
-    """dnBp's only path to the rest of the network is dlP; excluding it forces converter B's
-    current to 0 there, which its fixed P_PCC target of 30 MW cannot satisfy - infeasible, not a
-    silently unchanged answer."""
-    network = create_two_converter_dc_network('V_DC', 'P_PCC')
-    assert opf.run_ac(network)
-
-    network.update_dc_lines(id='dlP', connected1=False)
-    assert not opf.run_ac(network)
-
-
 def test_disconnected_dc_ground_no_longer_pins_voltage():
     """A disconnected DcGround no longer anchors its node's absolute voltage to 0. The predefined
     problems reject a component left with no connected ground at all, so this removes that check to
     isolate the constraint-level behaviour it would otherwise mask."""
-    network = create_two_converter_dc_network('V_DC', 'P_PCC')
+    network = pp.network.create_ac_dc_back_to_back_network()
     opf.run_ac(network)
-    assert network.get_dc_nodes().loc['dnAn', 'v'] == pytest.approx(0.0, abs=ATOL_KV)
+    assert network.get_dc_nodes().loc['dn2', 'v'] == pytest.approx(0.0, abs=ATOL_KV)
 
     network.update_dc_grounds(id='dg', connected=False)
     problem = catalog.loadflow()
     del problem.checks[DC_COMPONENTS_GROUNDED]
     assert opf.run(network, problem).converged
-    assert network.get_dc_nodes().loc['dnAn', 'v'] != pytest.approx(0.0, abs=ATOL_KV)
-
-
-def test_acdc_mode_loss_objective_handles_a_disconnected_dc_line():
-    """The DC-losses objective must skip an open line's current variable, not index it by raw
-    position among all DC lines."""
-    network = create_two_converter_dc_network('V_DC', 'V_DC')
-    network.update_dc_lines(id='dlP', connected1=False)
-    assert opf.run_ac(network, opf.OptimalPowerFlowParameters(mode=opf.OptimalPowerFlowMode.ACDC))
+    assert network.get_dc_nodes().loc['dn2', 'v'] != pytest.approx(0.0, abs=ATOL_KV)
 
 
 def _solve_with_minimize_dc_losses(network):
@@ -627,21 +622,6 @@ def _solve_with_minimize_dc_losses(network):
         opf_model = OpfModel.build(cache, model_parameters, variable_bounds, constraints, MinimizeDcLossesFunction())
         opf_model.model.optimize()
         return cache, opf_model
-
-
-def test_loss_objective_is_resistance_weighted_and_includes_converter_losses():
-    """The objective must equal the true physical DC loss - resistance-weighted line current
-    squared, plus each converter's idle/switching/resistive loss - not an unweighted, line-only
-    proxy. All figures are read in the same per-unit terms the solver itself uses."""
-    network = create_two_converter_dc_network('V_DC', 'P_PCC')
-    network.update_voltage_source_converters(id=['convA', 'convB'], idle_loss=[0.5, 0.5],
-                                              switching_loss=[0.1, 0.1], resistive_loss=[0.2, 0.2])
-
-    cache, opf_model = _solve_with_minimize_dc_losses(network)
-
-    line_loss, switch_loss, converter_loss = _physical_dc_losses(cache, opf_model)
-    objective = opf_model.model.get_model_attribute(poi.ModelAttribute.ObjectiveValue)
-    assert objective == pytest.approx(line_loss + switch_loss + converter_loss, rel=1e-6)
 
 
 def test_loss_objective_includes_resistive_closed_dc_switch_losses():

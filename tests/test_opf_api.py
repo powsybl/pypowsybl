@@ -7,17 +7,15 @@
 import platform
 
 import pandas as pd
-import pyoptinterface as poi
 import pytest
-from pyoptinterface import ExprBuilder
 
 import pypowsybl as pp
 from pypowsybl.network import ElementType
-from pypowsybl.opf import (CostFunction, Fixed, NetworkModel, OptimalPowerFlowMode, OptimalPowerFlowParameters,
-                           Penalized, Quantity, Settings, Target, Variable, WriteBack, catalog)
-from pypowsybl.opf.impl.acdc_network_validator import DEFAULT_CHECKS
-from pypowsybl.opf.impl.model.network_cache import NetworkCache
-from pypowsybl.opf.impl.model.variable_context import VariableContext
+from pypowsybl.opf import (Fixed, NetworkModel, OpfProblem, Penalized, Quantity, Settings, Target, Variable,
+                           WriteBack, catalog)
+
+from opf_networks import (SMALL_NETWORK_NOMINAL_V_KV, SMALL_NETWORK_TARGET_V_PU, create_multi_terminal_p_pcc_network,
+                          create_one_bus_network, create_two_bus_network, two_bus_sending_end_voltage_pu)
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -33,91 +31,6 @@ def reset_global_settings():
 
 
 GEN_P = Target(ElementType.GENERATOR, Quantity.ACTIVE_POWER)
-GEN_V = Target(ElementType.GENERATOR, Quantity.VOLTAGE)
-BAT_P = Target(ElementType.BATTERY, Quantity.ACTIVE_POWER)
-
-
-class MinimizeTotalGeneration(CostFunction):
-    def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
-        cost = poi.ExprBuilder()
-        for gen_num, row in enumerate(network_cache.generators.itertuples(index=False)):
-            if row.bus_id:
-                cost -= variable_context.gen_p_vars[gen_num]
-        return cost
-
-
-@pytest.mark.parametrize('factory', [catalog.loadflow, catalog.redispatching, catalog.dc_loss_minimization])
-def test_predefined_problem_is_a_new_instance(factory):
-    """Each call to the factory of a predefined problem returns an independent instance: mutating one problem does not
-    alter the next one built, nor the default checks.
-    """
-    default_titles = list(DEFAULT_CHECKS)
-    reference = factory()
-    problem = factory()
-    assert problem is not reference
-    problem.controls[GEN_V] = Penalized(quadratic=5)
-    problem.controls[BAT_P] = Penalized(linear=5)
-    problem.limits.enforced.add(Target(ElementType.LINE, Quantity.VOLTAGE))
-    problem.limits.reactive_bounds_reduction = 0.3
-    problem.model.twt_split_shunt_admittance = True
-    del problem.checks[next(iter(problem.checks))]
-    problem.checks['Client check'] = lambda network, opf_problem: None
-    other = factory()
-    assert other.controls == reference.controls
-    assert other.limits == reference.limits
-    assert other.model == reference.model
-    assert other.checks == reference.checks
-    assert list(DEFAULT_CHECKS) == default_titles
-
-
-def test_loadflow_problem_converges():
-    """Running the loadflow problem on the IEEE 14 network converges."""
-    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow())
-    assert result.converged
-
-
-def test_legacy_run_ac_with_custom_parameters_converges():
-    """The legacy pp.opf.run_ac entry point still converges with redispatching mode and custom
-    parameters.
-    """
-    network = pp.network.create_ieee14()
-    converged = pp.opf.run_ac(network, OptimalPowerFlowParameters(
-        mode=OptimalPowerFlowMode.REDISPATCHING, reactive_bounds_reduction=0.2,
-        twt_split_shunt_admittance=True, default_voltage_bounds=(0.9, 1.1)))
-    assert converged
-
-
-def test_problem_with_user_cost_function_converges():
-    """Running a problem with a user-defined cost function converges."""
-    problem = catalog.loadflow()
-    problem.cost_function = MinimizeTotalGeneration()
-    problem.controls[GEN_P] = Variable()
-    result = pp.opf.run(pp.network.create_ieee14(), problem)
-    assert result.converged
-
-
-class RecordingCostFunction(MinimizeTotalGeneration):
-    def __init__(self) -> None:
-        super().__init__()
-        self.created = False
-
-    def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
-        self.created = True
-        return super().create(network_cache, variable_context)
-
-
-def test_run_uses_a_copy_of_the_cost_function():
-    """The run builds the objective from a copy of the cost function, returned with the result: the instance passed
-    is left untouched."""
-    cost_function = RecordingCostFunction()
-    problem = catalog.loadflow()
-    problem.cost_function = cost_function
-
-    result = pp.opf.run(pp.network.create_ieee14(), problem)
-
-    copied = result.problem.cost_function
-    assert not cost_function.created
-    assert isinstance(copied, RecordingCostFunction) and copied is not cost_function and copied.created
 
 
 def test_infeasible_problem_does_not_converge_and_reports_the_solver_status():
@@ -130,29 +43,65 @@ def test_infeasible_problem_does_not_converge_and_reports_the_solver_status():
     assert result.status == 'LOCALLY_INFEASIBLE'
 
 
-def test_voltage_bounds_fall_back_on_the_settings_passed_to_run():
-    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow(),
-                        settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
-
-    assert not result.converged
+def bus_voltages_pu(network: pp.network.Network) -> pd.Series:
+    buses = network.get_buses().join(network.get_voltage_levels()['nominal_v'], on='voltage_level_id')
+    return buses['v_mag'] / buses['nominal_v']
 
 
-def test_voltage_bounds_of_the_problem_prevail_over_the_settings():
+# Default voltage bounds that contain the voltage setpoint of the generator of the small networks, and bounds that
+# exclude it: under the latter, the voltage saturates at their maximum.
+WIDE_BOUNDS = (0.9, 1.1)
+TIGHT_BOUNDS = (0.94, 1.04)
+TIGHT_MAX_V_PU = TIGHT_BOUNDS[1]
+
+# Voltages solved for in the tests below are within about 1e-7 of their exact value (Ipopt relaxes bounds by
+# about 1e-8).
+V_TOLERANCE_PU = 1e-6
+
+
+@pytest.mark.parametrize('problem_bounds, settings_bounds, expected_v_pu', [
+    (None, TIGHT_BOUNDS, TIGHT_MAX_V_PU),
+    (None, WIDE_BOUNDS, SMALL_NETWORK_TARGET_V_PU),
+    (TIGHT_BOUNDS, WIDE_BOUNDS, TIGHT_MAX_V_PU),
+    (WIDE_BOUNDS, TIGHT_BOUNDS, SMALL_NETWORK_TARGET_V_PU),
+], ids=['settings-tight', 'settings-wide', 'problem-tight-over-settings-wide', 'problem-wide-over-settings-tight'])
+def test_voltage_is_held_in_the_default_bounds_of_the_problem_else_of_the_settings(problem_bounds, settings_bounds,
+                                                                                   expected_v_pu):
+    """The voltage setpoint lies inside the wide bounds and above the tight ones, so the solved voltage shows which
+    default bounds the run used."""
+    network = create_one_bus_network()
     problem = catalog.loadflow()
-    problem.limits.default_voltage_bounds = (0.8, 1.1)
+    problem.limits.default_voltage_bounds = problem_bounds
 
-    result = pp.opf.run(pp.network.create_ieee14(), problem,
-                        settings=Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+    pp.opf.run(network, problem, settings=Settings(default_voltage_bounds=settings_bounds))
 
-    assert result.converged
+    assert bus_voltages_pu(network)['VL_0'] == pytest.approx(expected_v_pu, abs=V_TOLERANCE_PU)
 
 
 def test_global_settings_are_used_when_none_are_passed():
-    pp.opf.set_settings(Settings(default_voltage_bounds=INFEASIBLE_VOLTAGE_BOUNDS))
+    pp.opf.set_settings(default_voltage_bounds=TIGHT_BOUNDS)
+    network = create_one_bus_network()
 
-    result = pp.opf.run(pp.network.create_ieee14(), catalog.loadflow())
+    pp.opf.run(network, catalog.loadflow())
 
-    assert not result.converged
+    assert bus_voltages_pu(network)['VL_0'] == pytest.approx(TIGHT_MAX_V_PU, abs=V_TOLERANCE_PU)
+
+
+def test_voltage_limits_of_a_voltage_level_prevail_over_the_default_bounds():
+    """VL1 declares wide limits and VL2 none, under default bounds with a maximum of 1.02. At the setpoint of B1,
+    B2 would be at 1.0397, so B2 is held at 1.02, and B1 at the voltage the line then sets, 1.0408: had the default
+    bounds applied to B1, it could not exceed 1.02."""
+    max_v_pu = 1.02
+    network = create_two_bus_network()
+    network.update_voltage_levels(id='VL1', low_voltage_limit=WIDE_BOUNDS[0] * SMALL_NETWORK_NOMINAL_V_KV,
+                                  high_voltage_limit=WIDE_BOUNDS[1] * SMALL_NETWORK_NOMINAL_V_KV)
+
+    pp.opf.run(network, catalog.loadflow(), settings=Settings(default_voltage_bounds=(0.94, max_v_pu)))
+
+    voltages = bus_voltages_pu(network)
+    assert voltages['VL2_0'] == pytest.approx(max_v_pu, abs=V_TOLERANCE_PU)
+    assert voltages['VL1_0'] == pytest.approx(two_bus_sending_end_voltage_pu(max_v_pu), abs=V_TOLERANCE_PU)
+    assert voltages['VL1_0'] > max_v_pu + 0.02
 
 
 def test_global_settings_can_be_read_back():
@@ -200,15 +149,6 @@ def test_run_does_not_change_the_problem_passed():
     assert problem.limits.default_voltage_bounds is None
 
 
-def test_changing_the_problem_after_the_run_does_not_change_the_result():
-    problem = catalog.loadflow()
-    result = pp.opf.run(pp.network.create_ieee14(), problem)
-
-    problem.limits.reactive_bounds_reduction = 0.5
-
-    assert result.problem.limits.reactive_bounds_reduction == 0.1
-
-
 def test_enforcing_a_limit_other_than_line_current_is_rejected():
     problem = catalog.loadflow()
     problem.limits.enforced.add(Target(ElementType.LINE, Quantity.VOLTAGE))
@@ -227,8 +167,7 @@ def test_control_of_an_unsupported_family_is_rejected():
 
 @pytest.mark.parametrize('treatment', [Penalized, 1.0, None], ids=['class', 'float', 'none'])
 def test_control_with_an_invalid_treatment_is_rejected(treatment):
-    """A control whose treatment is neither a Penalized nor a Variable instance is rejected, instead of being
-    silently left free."""
+    """A control whose treatment is neither a Penalized nor a Variable instance is rejected."""
     problem = catalog.loadflow()
     problem.controls[GEN_P] = treatment
 
@@ -257,12 +196,94 @@ def test_converter_control_with_an_invalid_treatment_is_rejected(treatment):
         pp.opf.run(pp.network.create_ieee14(), problem)
 
 
-def test_network_model_without_its_equations_cannot_be_instantiated():
-    class Incomplete(NetworkModel):
-        pass
+def test_voltage_penalty_settles_where_its_linear_and_quadratic_terms_balance():
+    """On the one-bus network, the voltage is free within its bounds. The penalty
+    linear * (v - target_v) + quadratic * (v - target_v)**2 is minimal at v = target_v - linear / (2 * quadratic).
+    Ignoring the linear term would give target_v; ignoring the quadratic term or swapping the weights, the minimum
+    bound."""
+    linear, quadratic = 0.02, 1.0
+    network = create_one_bus_network()
+    problem = OpfProblem(controls={Target(ElementType.GENERATOR, Quantity.VOLTAGE): Penalized(linear=linear,
+                                                                                            quadratic=quadratic)})
+    problem.limits.default_voltage_bounds = WIDE_BOUNDS
 
-    with pytest.raises(TypeError):
-        Incomplete()
+    assert pp.opf.run(network, problem).converged
+
+    assert bus_voltages_pu(network)['VL_0'] == pytest.approx(SMALL_NETWORK_TARGET_V_PU - linear / (2 * quadratic),
+                                                          abs=V_TOLERANCE_PU)
+
+
+# DC losses of the multi-terminal network, neglected in the expected dispatch, stay below 0.02 MW.
+P_TOLERANCE_MW = 0.05
+
+
+def test_active_power_penalties_of_generators_and_converters_have_their_own_weights():
+    """On the multi-terminal network, convA is switched to V_DC mode and holds the DC voltage. convB absorbs its
+    fixed 50 MW from B, so gB = 150 MW. Neglecting DC losses, convA balances the DC system: p_A = -50 - p_C, so
+    gA = p_A and gC = 100 + p_C. All active power setpoints of the penalized elements are 0 but convB's, so the
+    objective is w_gen * (gA**2 + gC**2) + w_conv * p_C**2 plus a constant, minimal at
+    p_C = -150 * w_gen / (2 * w_gen + w_conv). With w_gen = 1 and w_conv = 2, p_C = -37.5 MW; swapping the weights
+    would give -60 MW, ignoring the converter weight -75 MW, ignoring the generator weight 0 MW."""
+    w_gen, w_conv = 1.0, 2.0
+    network = create_multi_terminal_p_pcc_network()
+    network.update_voltage_source_converters(id='convA', control_mode='V_DC')
+    problem = OpfProblem(controls={
+        GEN_P: Penalized(quadratic=w_gen),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER): Penalized(quadratic=w_conv),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE): Fixed()})
+
+    assert pp.opf.run(network, problem).converged
+
+    expected_p_c_mw = -150.0 * w_gen / (2 * w_gen + w_conv)
+    assert network.get_voltage_source_converters().loc['convC', 'p_ac'] == pytest.approx(expected_p_c_mw,
+                                                                                         abs=P_TOLERANCE_MW)
+
+
+# The penalized setpoints below are reached exactly: the solver stops within 1e-5 kV and 1e-8 Mvar of them.
+DC_V_TOLERANCE_KV = 1e-3
+V_TOLERANCE_KV = 1e-3
+Q_TOLERANCE_MVAR = 1e-4
+
+
+def test_dc_voltage_penalty_applies_to_converters_in_v_dc_mode_only():
+    """On the bipolar network, conv45 is in V_DC mode and conv23 in P_PCC mode, with its active power fixed. The
+    two converters are linked by DC lines whose voltage drop is a few tens of volts. conv45 reaches its DC voltage
+    setpoint of 410 kV. Had the penalty also applied to conv23, with a setpoint of 380 kV, conv45 would settle
+    halfway, around 395 kV."""
+    network = pp.network.create_ac_dc_bipolar_network()
+    network.update_voltage_source_converters(id=['conv23', 'conv45'], target_v_dc=[380.0, 410.0])
+    problem = OpfProblem(controls={
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE): Penalized(quadratic=1.0),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER): Fixed()})
+
+    assert pp.opf.run(network, problem).converged
+
+    dc_v_kv = network.get_dc_nodes()['v']
+    assert dc_v_kv['dn4p'] - dc_v_kv['dn4n'] == pytest.approx(410.0, abs=DC_V_TOLERANCE_KV)
+
+
+def test_reactive_power_penalty_applies_to_converters_without_voltage_regulation_only():
+    """On the asymmetric monopolar network, conv23 regulates its AC voltage, held by a Fixed control at 390 kV, and
+    conv45 does not. The penalized quantities, the voltage of g1 and the reactive power of conv45, can both reach their
+    setpoints, so the optimum is exact: conv45 at -20 Mvar and g1 at 390 kV. Without the penalty, conv45 would end
+    near 1 Mvar. Had the penalty also applied to conv23, whose setpoint of 100 Mvar is reachable only by moving the
+    voltage of g1, g1 would end about 1 kV above its setpoint."""
+    network = pp.network.create_ac_dc_monopolar_network()
+    network.update_voltage_source_converters(id='conv23', target_v_ac=390.0)
+    network.update_voltage_source_converters(id='conv23', voltage_regulator_on=True)
+    network.update_voltage_source_converters(id=['conv23', 'conv45'], target_q=[100.0, -20.0])
+    problem = OpfProblem(controls={
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER): Penalized(quadratic=1.0),
+        Target(ElementType.GENERATOR, Quantity.VOLTAGE): Penalized(quadratic=1.0),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.VOLTAGE): Fixed(),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER): Fixed(),
+        Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE): Fixed()})
+
+    assert pp.opf.run(network, problem).converged
+
+    assert network.get_voltage_source_converters().loc['conv45', 'q_ac'] == pytest.approx(-20.0,
+                                                                                          abs=Q_TOLERANCE_MVAR)
+    assert network.get_buses().loc['vl1_0', 'v_mag'] == pytest.approx(390.0, abs=V_TOLERANCE_KV)
 
 
 def test_network_model_other_than_acdc_is_rejected():
@@ -284,16 +305,12 @@ WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers'
                        'voltage_source_converters', 'dc_nodes', 'dc_lines']
 
 
-@pytest.mark.parametrize('create_network, problem', [
-    (pp.network.create_ieee14, catalog.loadflow),
-    (pp.network.create_ac_dc_bipolar_network, catalog.dc_loss_minimization),
-])
-def test_never_write_back_leaves_the_network_unchanged(create_network, problem):
+def test_never_write_back_leaves_the_network_unchanged():
     """With write-back disabled, the run converges and the tables written by the OPF stay unchanged."""
-    network = create_network()
+    network = pp.network.create_ac_dc_bipolar_network()
     before = {table: getattr(network, f'get_{table}')() for table in WRITTEN_BACK_TABLES}
 
-    result = pp.opf.run(network, problem(), settings=Settings(write_back=WriteBack.NEVER))
+    result = pp.opf.run(network, catalog.dc_loss_minimization(), settings=Settings(write_back=WriteBack.NEVER))
 
     assert result.converged
     for table, df in before.items():

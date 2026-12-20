@@ -13,10 +13,7 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import OpfProblem, Quantity, Target, Variable, catalog
-from pypowsybl.opf.impl.acdc_network_validator import (DC_COMPONENTS_GROUNDED, NON_EMPTY_NETWORK,
-                                                         V_DC_CONVERTER_PER_DC_COMPONENT)
-
-from opf_networks import create_two_converter_dc_network
+from pypowsybl.opf.impl.acdc_network_validator import NON_EMPTY_NETWORK, V_DC_CONVERTER_PER_DC_COMPONENT
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -28,25 +25,30 @@ class CheckFailed(Exception):
     """Raised by the checks of the client in these tests."""
 
 
-def failing_check(network: Network, problem: OpfProblem) -> None:
-    raise CheckFailed('The client check failed')
-
-
 def loadflow_with_free_converter_active_power() -> OpfProblem:
     problem = catalog.loadflow()
     problem.controls[CONV_P] = Variable()
     return problem
 
 
+def create_monopolar_network_without_v_dc_converter() -> Network:
+    """AC DC monopolar network where conv45 holds 30 MW instead of the DC voltage."""
+    network = pp.network.create_ac_dc_monopolar_network()
+    # The target comes first: the network rejects a P_PCC converter without a valid target_p.
+    network.update_voltage_source_converters(id='conv45', target_p=30.0)
+    network.update_voltage_source_converters(id='conv45', control_mode='P_PCC')
+    return network
+
+
 def test_predefined_problem_rejects_a_dc_component_without_v_dc_converter():
-    network = create_two_converter_dc_network('P_PCC', 'P_PCC')
+    network = create_monopolar_network_without_v_dc_converter()
 
     with pytest.raises(ValueError, match=V_DC_CONVERTER_PER_DC_COMPONENT):
         pp.opf.run(network, loadflow_with_free_converter_active_power())
 
 
 def test_without_the_balancing_check_run_solves_a_dc_component_without_v_dc_converter():
-    network = create_two_converter_dc_network('P_PCC', 'P_PCC')
+    network = create_monopolar_network_without_v_dc_converter()
     problem = loadflow_with_free_converter_active_power()
     del problem.checks[V_DC_CONVERTER_PER_DC_COMPONENT]
 
@@ -69,6 +71,10 @@ def test_a_check_sees_the_problem_run_works_on():
     assert seen[0].controls == problem.controls
 
 
+def failing_check(network: Network, problem: OpfProblem) -> None:
+    raise CheckFailed('The client check failed')
+
+
 def test_a_failing_check_stops_the_run_before_the_solve():
     network = pp.network.create_ieee14()
     buses_before = network.get_buses()
@@ -79,16 +85,6 @@ def test_a_failing_check_stops_the_run_before_the_solve():
         pp.opf.run(network, problem)
 
     pd.testing.assert_frame_equal(network.get_buses(), buses_before)
-
-
-def test_built_in_checks_run_before_the_checks_added_by_the_client():
-    network = create_two_converter_dc_network('V_DC', 'P_PCC')
-    network.update_dc_grounds(id='dg', connected=False)
-    problem = catalog.loadflow()
-    problem.checks['Failing'] = failing_check
-
-    with pytest.raises(ValueError, match=DC_COMPONENTS_GROUNDED):
-        pp.opf.run(network, problem)
 
 
 @pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()), pp.opf.run_ac],

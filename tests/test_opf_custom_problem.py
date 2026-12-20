@@ -9,10 +9,6 @@
 The example starts from a predefined problem and replaces what differs: it sets a cost function of its own, frees
 the active power of the converters within their band, removes a check of the network that does not apply and adds
 one that does, then reads the solution in the network.
-
-All the converters of the network are in P_PCC mode, none in V_DC mode, and the converter model is the one of
-``AcDcModel``. The active power of a converter is free within [min_p, max_p]: a closed band holds it, an open band
-lets the converters share the DC losses.
 """
 import math
 import platform
@@ -40,8 +36,7 @@ OPEN_POWER_BAND = 'A converter with an open power band per DC component'
 
 class DcLossesAndDcVoltageDeviation(CostFunction):
     """Losses of the DC system, plus a quadratic penalty on the deviation of the DC voltage of every converter from
-    its target_v_dc, whatever its control mode. A converter without a target_v_dc (NaN, as is common in P_PCC mode)
-    is skipped, so that it does not poison the objective.
+    its target_v_dc. A converter without a target_v_dc is skipped, so that it does not poison the objective.
 
     The ``Penalized`` treatment of ``DC_VOLTAGE`` only applies to converters in V_DC mode, hence this cost function.
 
@@ -108,18 +103,30 @@ def custom_problem() -> OpfProblem:
     return problem
 
 
+# Power balances hold to about 1e-10 MW. The split between convA and convC is exactly symmetric in theory and
+# differs by about 1e-5 MW in the solution: one converter taking all the power would differ by 25 MW.
+BALANCE_TOLERANCE_MW = 1e-6
+SYMMETRY_TOLERANCE_MW = 1e-3
+# The penalty keeps the DC voltages within 0.05 kV of their target; without it, they rise to the 800 kV bound.
+V_DC_TOLERANCE_KV = 1.0
+
+
 def test_custom_problem_shares_the_dc_losses_between_converters_with_an_open_band():
+    """convB holds its closed band. Its power flows to convA and convC through identical lines, so they share it
+    equally, and the converters, without losses, draw from the AC side exactly the losses of the DC lines."""
     network = create_multi_terminal_p_pcc_network()
 
     result = pp.opf.run(network, custom_problem())
 
     assert result.converged
     converters = network.get_voltage_source_converters()
-    assert converters.loc['convB', 'p_ac'] == pytest.approx(50.0, abs=1e-3)
-    for conv_id in ('convA', 'convC'):
-        assert -200.0 - 1e-3 <= converters.loc[conv_id, 'p_ac'] <= 200.0 + 1e-3
-    assert converters['p_ac'].sum() > 0.0  # the converters draw the DC losses from the AC side
-    assert converters['target_v_dc'].tolist() == pytest.approx([400.0] * 3, rel=0.05)
+    dc_lines = network.get_dc_lines()
+    dc_line_losses_mw = (dc_lines['r'] * dc_lines['i1'] ** 2).sum() / 1e6  # ohm * A^2 = W
+    assert converters.loc['convB', 'p_ac'] == pytest.approx(50.0, abs=BALANCE_TOLERANCE_MW)
+    assert converters.loc['convA', 'p_ac'] == pytest.approx(converters.loc['convC', 'p_ac'],
+                                                            abs=SYMMETRY_TOLERANCE_MW)
+    assert converters['p_ac'].sum() == pytest.approx(dc_line_losses_mw, abs=BALANCE_TOLERANCE_MW)
+    assert converters['target_v_dc'].tolist() == pytest.approx([400.0] * 3, abs=V_DC_TOLERANCE_KV)
 
 
 def test_custom_check_rejects_a_dc_component_whose_bands_are_all_closed():
