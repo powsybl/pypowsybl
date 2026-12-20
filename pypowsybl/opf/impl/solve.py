@@ -39,16 +39,6 @@ def solve(network: Network, translation: Translation, settings: Settings) -> Sol
         opf_model = OpfModel.build(network_cache, model_parameters, translation.variable_bounds,
                                    translation.constraints, translation.cost_function)
 
-        normal = settings.verbosity == Verbosity.NORMAL
-        network_stats = NetworkStatistics(network_cache)
-        if normal:
-            network_stats.add(ElementType.GENERATOR, 'target_v')
-            network_stats.add(ElementType.BATTERY, 'target_v')
-            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_v')
-            network_stats.add(ElementType.GENERATOR, 'target_p')
-            network_stats.add(ElementType.BATTERY, 'target_p')
-            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_p')
-
         logger.info(f"Starting optimization with {model_parameters.solver_type.name}...")
         start = time.perf_counter()
 
@@ -57,16 +47,24 @@ def solve(network: Network, translation: Translation, settings: Settings) -> Sol
 
         logger.info(f"Optimization ends with status {status.name} in {time.perf_counter() - start:.3f} seconds.")
 
-        # for debugging
-        if normal:
+        # the statistics snapshot must be taken before the solution is written back to the cache
+        normal_verbosity = settings.verbosity == Verbosity.NORMAL
+        network_stats = NetworkStatistics(network_cache)
+        if normal_verbosity:
             opf_model.analyze_violations(model_parameters)
+            network_stats.add(ElementType.GENERATOR, 'target_v')
+            network_stats.add(ElementType.BATTERY, 'target_v')
+            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_v')
+            network_stats.add(ElementType.GENERATOR, 'target_p')
+            network_stats.add(ElementType.BATTERY, 'target_p')
+            network_stats.add(ElementType.VSC_CONVERTER_STATION, 'target_p')
 
         objective = opf_model.model.get_model_attribute(poi.ModelAttribute.ObjectiveValue)
         converged = is_converged(status)
         if converged and settings.write_back == WriteBack.ON_SUCCESS:
             opf_model.update_network()
 
-        if normal:
+        if normal_verbosity:
             network_stats.print()
 
         return SolveOutcome(status, objective)

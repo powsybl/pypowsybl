@@ -586,8 +586,8 @@ def test_slack_bus_angle_bounds_matches_prior_behavior_on_a_single_component_net
 def test_slack_bus_angle_bounds_does_not_crash_on_zero_ac_buses():
     """red->green, found while fixing angle-reference-per-component: SlackBusAngleBounds's old
     fallback, network_cache.buses.iloc[0].name, raised IndexError on a network with zero AC buses -
-    reachable under LOADFLOW/REDISPATCHING mode, which do not gate on validate_acdc_network the way
-    ACDC mode does. groupby over an empty frame simply iterates zero times instead."""
+    reachable on a network that has DC nodes but no AC bus. groupby over an empty frame simply
+    iterates zero times instead."""
     network = pp.network.create_dc_detailed_dc_switch_2_nodes()
     cache, model, variable_context = _add_slack_bus_angle_bounds(network)
     assert len(cache.buses) == 0

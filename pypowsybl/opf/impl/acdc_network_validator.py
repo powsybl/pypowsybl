@@ -105,41 +105,6 @@ DEFAULT_CHECKS: 'dict[str, Check]' = {
 copy."""
 
 
-def validate_acdc_network(network: Network) -> None:
-    """
-    Validate the ACDC network for ACDC OPF solver.
-
-    Performs pre-solver validation checks on the ACDC network to ensure consistency
-    and proper configuration before optimization.
-
-    Args:
-        network: The network to validate.
-
-    Raises:
-        ValueError: If any of the following conditions are violated:
-            - A DC component uses multiple nominal voltages.
-            - A DC component has no connected DcGround.
-            - A DC component has a converter but none in V_DC mode.
-    """
-    dc_nodes = network.get_dc_nodes()
-    if dc_nodes.empty:
-        return
-
-    dc_buses = network.get_dc_buses()
-    dc_lines = network.get_dc_lines()
-    dc_grounds = network.get_dc_grounds()
-    voltage_source_converters = network.get_voltage_source_converters()
-    dc_nodes_with_component = get_dc_nodes_with_component(dc_nodes, dc_buses)
-
-    check_no_dangling_dc_lines(dc_lines)
-
-    check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_component)
-
-    check_dc_components_have_a_connected_ground(dc_grounds, dc_nodes_with_component)
-
-    check_dc_components_have_a_power_balancing_v_dc_converter(voltage_source_converters, dc_nodes_with_component)
-
-
 def get_dc_nodes_with_component(dc_nodes: DataFrame, dc_buses: DataFrame) -> DataFrame:
     # DC nodes reference their DC bus. The DC component is carried by the DC bus,
     # so map each DC node to its component before running component-level checks.
