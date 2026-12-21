@@ -6,7 +6,7 @@
 #
 """Implementation of the predefined problems, exposed publicly by ``pypowsybl.opf.catalog``."""
 from pypowsybl._pypowsybl import ElementType
-from pypowsybl.opf.impl.acdc_network_validator import DEFAULT_CHECKS
+from pypowsybl.opf.impl.acdc_network_validator import default_checks
 from pypowsybl.opf.impl.costs.minimize_dc_losses import MinimizeDcLossesFunction
 from pypowsybl.opf.impl.problem.controls import ControlTreatment, Fixed, Penalized, Variable
 from pypowsybl.opf.impl.problem.problem import Limits, OpfProblem
@@ -39,7 +39,7 @@ def loadflow() -> OpfProblem:
     """Problem that keeps every control as close as possible to its setpoint, with a quadratic penalty on the
     deviation. The setpoints of voltage source converters are held."""
     controls: dict[Target, ControlTreatment] = {target: Penalized(quadratic=1.0) for target in _UNIT_CONTROL_TARGETS}
-    return OpfProblem(controls=_with_converter_setpoints_fixed(controls), checks=dict(DEFAULT_CHECKS))
+    return OpfProblem(controls=_with_converter_setpoints_fixed(controls), checks=default_checks())
 
 
 def redispatching() -> OpfProblem:
@@ -56,7 +56,7 @@ def redispatching() -> OpfProblem:
                     default_voltage_bounds=None)
     return OpfProblem(controls=_with_converter_setpoints_fixed(controls),
                       limits=limits,
-                      checks=dict(DEFAULT_CHECKS))
+                      checks=default_checks())
 
 
 def dc_loss_minimization() -> OpfProblem:
@@ -65,4 +65,4 @@ def dc_loss_minimization() -> OpfProblem:
     controls: dict[Target, ControlTreatment] = {target: Variable() for target in _UNIT_CONTROL_TARGETS}
     return OpfProblem(cost_function=MinimizeDcLossesFunction(),
                       controls=_with_converter_setpoints_fixed(controls),
-                      checks=dict(DEFAULT_CHECKS))
+                      checks=default_checks())

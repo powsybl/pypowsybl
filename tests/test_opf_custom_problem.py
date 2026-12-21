@@ -20,7 +20,8 @@ from pyoptinterface import ExprBuilder
 import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import CostFunction, Fixed, OpfProblem, Quantity, Target, Variable, catalog
-from pypowsybl.opf.impl.acdc_network_validator import V_DC_CONVERTER_PER_DC_COMPONENT, get_dc_nodes_with_component
+from pypowsybl.opf.checks import V_DC_CONVERTER_PER_DC_COMPONENT, Check, NetworkCheckError
+from pypowsybl.opf.impl.acdc_network_validator import get_dc_nodes_with_component
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
@@ -30,8 +31,6 @@ if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
 CONV_P = Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)
-
-OPEN_POWER_BAND = 'A converter with an open power band per DC component'
 
 
 class DcLossesAndDcVoltageDeviation(CostFunction):
@@ -70,11 +69,11 @@ def dc_components_have_an_open_power_band(network: Network, problem: OpfProblem)
     band is open (min_p < max_p), to balance the losses of the component.
 
     Raises:
-        ValueError: If the active power of the converters is ``Fixed``, or a DC component has converters whose
+        NetworkCheckError: If the active power of the converters is ``Fixed``, or a DC component has converters whose
             bands are all closed.
     """
     if isinstance(problem.controls.get(CONV_P), Fixed):
-        raise ValueError(f'{OPEN_POWER_BAND}: the active power of the converters is Fixed')
+        raise NetworkCheckError('the active power of the converters is Fixed')
     dc_nodes_with_component = get_dc_nodes_with_component(network.get_dc_nodes(), network.get_dc_buses())
     node_to_component = dc_nodes_with_component['dc_component'].dropna().to_dict()
     components_with_a_converter = set()
@@ -88,8 +87,10 @@ def dc_components_have_an_open_power_band(network: Network, problem: OpfProblem)
             components_with_an_open_band.add(component)
     closed_components = components_with_a_converter - components_with_an_open_band
     if closed_components:
-        raise ValueError(f'{OPEN_POWER_BAND}: DC components have converters whose power bands are all closed: '
-                         f'{sorted(closed_components)}')
+        raise NetworkCheckError(f'DC components have converters whose power bands are all closed: {sorted(closed_components)}')
+
+
+OPEN_POWER_BAND = Check('A converter with an open power band per DC component', dc_components_have_an_open_power_band)
 
 
 def custom_problem() -> OpfProblem:
@@ -98,8 +99,8 @@ def custom_problem() -> OpfProblem:
     problem = catalog.dc_loss_minimization()
     problem.cost_function = DcLossesAndDcVoltageDeviation(weight=10.0)
     problem.controls[CONV_P] = Variable()  # within the band [min_p, max_p]
-    del problem.checks[V_DC_CONVERTER_PER_DC_COMPONENT]
-    problem.checks[OPEN_POWER_BAND] = dc_components_have_an_open_power_band
+    problem.checks.remove(V_DC_CONVERTER_PER_DC_COMPONENT)
+    problem.checks.append(OPEN_POWER_BAND)
     return problem
 
 
@@ -134,10 +135,14 @@ def test_custom_check_rejects_a_dc_component_whose_bands_are_all_closed():
     network.update_voltage_source_converters(id=['convA', 'convC'], min_p=[0.0, 0.0], max_p=[0.0, 0.0],
                                              target_p=[0.0, 0.0])
 
-    with pytest.raises(ValueError, match=OPEN_POWER_BAND):
+    with pytest.raises(NetworkCheckError, match=OPEN_POWER_BAND.title) as error:
         pp.opf.run(network, custom_problem())
+
+    assert error.value.check == OPEN_POWER_BAND
 
 
 def test_the_predefined_problem_rejects_this_network():
-    with pytest.raises(ValueError, match=V_DC_CONVERTER_PER_DC_COMPONENT):
+    with pytest.raises(NetworkCheckError, match=V_DC_CONVERTER_PER_DC_COMPONENT.title) as error:
         pp.opf.run(create_multi_terminal_p_pcc_network(), catalog.dc_loss_minimization())
+
+    assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT

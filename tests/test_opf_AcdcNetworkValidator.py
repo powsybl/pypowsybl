@@ -4,12 +4,9 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.opf import catalog
 
-from pypowsybl.opf.impl.acdc_network_validator import (
-    DC_COMPONENTS_GROUNDED,
-    ONE_DC_NOMINAL_VOLTAGE,
-    V_DC_CONVERTER_PER_DC_COMPONENT,
-    check_no_dangling_dc_lines,
-)
+from pypowsybl.opf.checks import (DC_COMPONENTS_GROUNDED, ONE_DC_NOMINAL_VOLTAGE, V_DC_CONVERTER_PER_DC_COMPONENT,
+                                  NetworkCheckError)
+from pypowsybl.opf.impl.acdc_network_validator import check_no_dangling_dc_lines
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -113,8 +110,10 @@ def test_validation_rejects_different_nominal_voltages_in_same_dc_component():
         dc_connected2=True,
     )
 
-    with pytest.raises(ValueError, match=f"{ONE_DC_NOMINAL_VOLTAGE}: .*has several nominal voltages"):
+    with pytest.raises(NetworkCheckError, match=f"{ONE_DC_NOMINAL_VOLTAGE.title}: .*has several nominal voltages") as error:
         run_loadflow(network)
+
+    assert error.value.check == ONE_DC_NOMINAL_VOLTAGE
 
 
 def test_validation_accepts_different_nominal_voltages_in_different_dc_components():
@@ -159,8 +158,10 @@ def test_validation_rejects_an_ungrounded_dc_component_even_with_a_vdc_converter
         grounded=False,
     )
 
-    with pytest.raises(ValueError, match=f"{DC_COMPONENTS_GROUNDED}: .*no connected ground"):
+    with pytest.raises(NetworkCheckError, match=f"{DC_COMPONENTS_GROUNDED.title}: .*no connected ground") as error:
         run_loadflow(network)
+
+    assert error.value.check == DC_COMPONENTS_GROUNDED
 
 
 def test_validation_rejects_an_ungrounded_dc_component_next_to_a_grounded_one():
@@ -172,8 +173,10 @@ def test_validation_rejects_an_ungrounded_dc_component_next_to_a_grounded_one():
     add_vsc_island_on_ac_bus(network, "A", voltage_level_id, bus_id, nominal_v=400.0)
     add_vsc_island_on_ac_bus(network, "B", voltage_level_id, bus_id, nominal_v=400.0, grounded=False)
 
-    with pytest.raises(ValueError, match=f"{DC_COMPONENTS_GROUNDED}: .*no connected ground"):
+    with pytest.raises(NetworkCheckError, match=f"{DC_COMPONENTS_GROUNDED.title}: .*no connected ground") as error:
         run_loadflow(network)
+
+    assert error.value.check == DC_COMPONENTS_GROUNDED
 
 
 def add_vsc_on_existing_dc_nodes(
@@ -257,16 +260,20 @@ def test_validation_rejects_a_dc_component_with_no_v_dc_converter():
     """Two P_PCC converters on the same grounded component leave nothing to absorb line losses
     that cannot be known before solving."""
     network = create_two_vsc_same_dc_component_network("P_PCC")
-    with pytest.raises(ValueError, match=f"{V_DC_CONVERTER_PER_DC_COMPONENT}: .*none in V_DC mode"):
+    with pytest.raises(NetworkCheckError, match=f"{V_DC_CONVERTER_PER_DC_COMPONENT.title}: .*none in V_DC mode") as error:
         run_loadflow(network)
+
+    assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT
 
 
 def test_validation_rejects_a_dc_component_whose_only_converter_is_in_droop_mode():
     """DC_DROOP is not implemented by this OPF yet - it pins neither power nor voltage - so it must
     not count as a valid power-balancing converter for now."""
     network = create_two_vsc_same_dc_component_network("DC_DROOP")
-    with pytest.raises(ValueError, match=f"{V_DC_CONVERTER_PER_DC_COMPONENT}: .*none in V_DC mode"):
+    with pytest.raises(NetworkCheckError, match=f"{V_DC_CONVERTER_PER_DC_COMPONENT.title}: .*none in V_DC mode") as error:
         run_loadflow(network)
+
+    assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT
 
 
 def test_validation_accepts_an_isolated_dc_component_with_no_converter_at_all():
@@ -294,7 +301,7 @@ def test_check_no_dangling_dc_lines_rejects_line_missing_one_side():
         index=["valid_line", "dangling_line"],
     )
 
-    with pytest.raises(ValueError, match="DC lines must be connected on both sides"):
+    with pytest.raises(NetworkCheckError, match="DC lines must be connected on both sides"):
         check_no_dangling_dc_lines(dc_lines)
 
 
@@ -304,7 +311,7 @@ def test_check_no_dangling_dc_lines_rejects_disconnected_existing_dc_line():
     dc_lines = network.get_dc_lines()
     dc_lines.loc["dc_line", "dc_node2_id"] = None
 
-    with pytest.raises(ValueError, match="DC lines must be connected on both sides"):
+    with pytest.raises(NetworkCheckError, match="DC lines must be connected on both sides"):
         check_no_dangling_dc_lines(dc_lines)
 
 
@@ -312,5 +319,7 @@ def test_validation_rejects_the_asymmetrical_monopole_library_network():
     """Its DC nodes mix two nominal voltages within one DC component."""
     network = pp.network.create_dc_detailed_vsc_asymmetrical_monopole_network()
 
-    with pytest.raises(ValueError, match=f"{ONE_DC_NOMINAL_VOLTAGE}: .*has several nominal voltages"):
+    with pytest.raises(NetworkCheckError, match=f"{ONE_DC_NOMINAL_VOLTAGE.title}: .*has several nominal voltages") as error:
         run_loadflow(network)
+
+    assert error.value.check == ONE_DC_NOMINAL_VOLTAGE

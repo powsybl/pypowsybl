@@ -13,7 +13,7 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import OpfProblem, Quantity, Target, Variable, catalog
-from pypowsybl.opf.impl.acdc_network_validator import NON_EMPTY_NETWORK, V_DC_CONVERTER_PER_DC_COMPONENT
+from pypowsybl.opf.checks import NON_EMPTY_NETWORK, V_DC_CONVERTER_PER_DC_COMPONENT, Check, NetworkCheckError
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -43,14 +43,16 @@ def create_monopolar_network_without_v_dc_converter() -> Network:
 def test_predefined_problem_rejects_a_dc_component_without_v_dc_converter():
     network = create_monopolar_network_without_v_dc_converter()
 
-    with pytest.raises(ValueError, match=V_DC_CONVERTER_PER_DC_COMPONENT):
+    with pytest.raises(NetworkCheckError, match=V_DC_CONVERTER_PER_DC_COMPONENT.title) as error:
         pp.opf.run(network, loadflow_with_free_converter_active_power())
+
+    assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT
 
 
 def test_without_the_balancing_check_run_solves_a_dc_component_without_v_dc_converter():
     network = create_monopolar_network_without_v_dc_converter()
     problem = loadflow_with_free_converter_active_power()
-    del problem.checks[V_DC_CONVERTER_PER_DC_COMPONENT]
+    problem.checks.remove(V_DC_CONVERTER_PER_DC_COMPONENT)
 
     assert pp.opf.run(network, problem).converged
 
@@ -62,7 +64,7 @@ def test_a_check_sees_the_problem_run_works_on():
         seen.append(problem)
 
     problem = catalog.loadflow()
-    problem.checks['Spy'] = spy
+    problem.checks.append(Check('Spy', spy))
 
     result = pp.opf.run(pp.network.create_ieee14(), problem)
 
@@ -79,7 +81,7 @@ def test_a_failing_check_stops_the_run_before_the_solve():
     network = pp.network.create_ieee14()
     buses_before = network.get_buses()
     problem = catalog.loadflow()
-    problem.checks['Failing'] = failing_check
+    problem.checks.append(Check('Failing', failing_check))
 
     with pytest.raises(CheckFailed):
         pp.opf.run(network, problem)
@@ -90,5 +92,7 @@ def test_a_failing_check_stops_the_run_before_the_solve():
 @pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()), pp.opf.run_ac],
                          ids=['run', 'run_ac'])
 def test_an_empty_network_is_rejected(run_opf):
-    with pytest.raises(ValueError, match=NON_EMPTY_NETWORK):
+    with pytest.raises(NetworkCheckError, match=NON_EMPTY_NETWORK.title) as error:
         run_opf(pp.network.create_empty())
+
+    assert error.value.check == NON_EMPTY_NETWORK

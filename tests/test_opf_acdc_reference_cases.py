@@ -8,7 +8,7 @@ import pytest
 import pypowsybl as pp
 import pypowsybl.opf as opf
 from pypowsybl.opf import catalog
-from pypowsybl.opf.impl.acdc_network_validator import DC_COMPONENTS_GROUNDED
+from pypowsybl.opf.checks import DC_COMPONENTS_GROUNDED, NetworkCheckError
 from pypowsybl.opf.impl.bounds.bus_voltage_bounds import BusVoltageBounds
 from pypowsybl.opf.impl.bounds.dc_line_current_bounds import DcLineCurrentBounds
 from pypowsybl.opf.impl.bounds.dc_node_voltage_bounds import DcNodeVoltageBounds
@@ -290,12 +290,12 @@ def test_asymmetric_dc_line_analytical_closed_form_full_test():
 def test_official_asymmetrical_monopole_run_ac_is_rejected_for_mixed_nominal_voltages():
     """Ensure mixed nominal DC voltages are rejected for ACDC optimal power flow.
 
-    The test asserts that run_ac raises a ValueError when DC nodes in the network have differing nominal voltages.
+    The test asserts that run_ac raises a NetworkCheckError when DC nodes in the network have differing nominal voltages.
     """
     n = pp.network.create_dc_detailed_vsc_asymmetrical_monopole_network()
     params = opf.OptimalPowerFlowParameters(mode=opf.OptimalPowerFlowMode.ACDC)
 
-    with pytest.raises(ValueError, match="has several nominal voltages"):
+    with pytest.raises(NetworkCheckError, match="has several nominal voltages"):
         opf.run_ac(n, params)
 
 
@@ -603,7 +603,7 @@ def test_disconnected_dc_ground_no_longer_pins_voltage():
 
     network.update_dc_grounds(id='dg', connected=False)
     problem = catalog.loadflow()
-    del problem.checks[DC_COMPONENTS_GROUNDED]
+    problem.checks.remove(DC_COMPONENTS_GROUNDED)
     assert opf.run(network, problem).converged
     assert network.get_dc_nodes().loc['dn2', 'v'] != pytest.approx(0.0, abs=ATOL_KV)
 

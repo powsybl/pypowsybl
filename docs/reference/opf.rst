@@ -65,6 +65,31 @@ Controls and limits are keyed by a target, whose quantity is one of:
 
     Quantity
 
+Checks of the network
+---------------------
+
+The ``checks`` module holds the checks of the network run before the solve. The checks of the predefined problems
+are ``NON_EMPTY_NETWORK``, ``DC_LINES_CONNECTED``, ``ONE_DC_NOMINAL_VOLTAGE``, ``DC_COMPONENTS_GROUNDED`` and
+``V_DC_CONVERTER_PER_DC_COMPONENT``, gathered in that order in the tuple ``DEFAULT_CHECKS``.
+
+.. currentmodule:: pypowsybl.opf.checks
+
+.. autosummary::
+   :toctree: api/
+   :nosignatures:
+   :template: autosummary/class.rst
+
+    Check
+    NetworkCheckError
+
+.. autosummary::
+   :toctree: api/
+   :nosignatures:
+
+    default_checks
+
+.. currentmodule:: pypowsybl.opf
+
 Solve parameters
 ----------------
 

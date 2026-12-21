@@ -12,6 +12,7 @@ from .impl.model.cost_function import CostFunction
 from .impl.model.model_parameters import SolverType
 from .impl.problem import AcDcModel, Fixed, Limits, NetworkModel, OpfProblem, Penalized, Variable
 from . import catalog
+from . import checks
 from .impl.result import OpfResult
 from .impl.run import run
 from .impl.settings import Settings, Verbosity, WriteBack, get_settings, set_settings
@@ -23,6 +24,7 @@ from .impl import bounds, constraints, costs, model
 __all__ = [
     'run',
     'catalog',
+    'checks',
     'OpfProblem',
     'Penalized',
     'Variable',

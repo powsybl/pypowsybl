@@ -8,6 +8,7 @@ import copy
 from typing import Optional
 
 from pypowsybl.network import Network
+from pypowsybl.opf.impl.check import NetworkCheckError
 from pypowsybl.opf.impl.problem import OpfProblem
 from pypowsybl.opf.impl.result import OpfResult
 from pypowsybl.opf.impl.settings import Settings, get_settings
@@ -23,8 +24,8 @@ def run(network: Network,
     """Run an optimal power flow on the provided network.
 
     The run works on copies of the problem and the parameters, taken when it starts. Settings are immutable.
-    The checks of the problem run before the solve, on the network and the copy of the problem; the first exception
-    raised stops the run and leaves the network unchanged.
+    The checks of the problem run before the solve, on the network and the copy of the problem. The first one that
+    fails stops the run and leaves the network unchanged.
 
     Args:
         network: The network on which to solve the optimal power flow.
@@ -34,6 +35,10 @@ def run(network: Network,
 
     Returns:
         The result of the run.
+
+    Raises:
+        NetworkCheckError: if a check fails, with the check attached. Any other exception raised by a check goes
+            through unchanged.
     """
     problem = copy.deepcopy(problem)
     parameters = copy.deepcopy(parameters) if parameters is not None else SolveParameters()
@@ -42,8 +47,7 @@ def run(network: Network,
         problem.limits.default_voltage_bounds = settings.default_voltage_bounds
 
     translation = translate(problem, parameters, settings.verbosity)
-    for check in problem.checks.values():
-        check(network, problem)
+    _run_checks(network, problem)
     outcome = solve(network, translation, settings)
 
     return OpfResult(converged=is_converged(outcome.status),
@@ -52,3 +56,11 @@ def run(network: Network,
                      problem=problem,
                      parameters=parameters,
                      settings=settings)
+
+
+def _run_checks(network: Network, problem: OpfProblem) -> None:
+    for check in problem.checks:
+        try:
+            check.function(network, problem)
+        except NetworkCheckError as error:
+            raise NetworkCheckError(error.detail, check) from error
