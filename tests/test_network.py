@@ -12,6 +12,7 @@ import os
 import pathlib
 import re
 import tempfile
+import threading
 import unittest
 import warnings
 import zipfile
@@ -3614,6 +3615,25 @@ def test_column_deprecation_mechanism():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         n.create_tie_lines(id="NHV1_NHV2_1", boundary_line1_id="NHV1_XNODE1", boundary_line2_id="XNODE1_NHV2")
+
+
+@pytest.mark.parametrize('create_network', [pp.network.create_ac_dc_monopolar_network,
+                                            pp.network.create_ac_dc_bipolar_network,
+                                            pp.network.create_ac_dc_bipolar_network_with_metallic_return,
+                                            pp.network.create_ac_dc_back_to_back_network])
+def test_ac_dc_network_with_multi_thread_access_keeps_a_working_variant_per_thread(create_network):
+    """Another thread switches to variant 'v'. With multi-thread access, the working variant is per thread, so the
+    main thread stays on the initial variant; without it, the switch would be seen by every thread."""
+    network = create_network(allow_variant_multi_thread_access=True)
+    initial_variant_id = network.get_working_variant_id()
+    network.clone_variant(initial_variant_id, 'v')
+
+    thread = threading.Thread(target=network.set_working_variant, args=('v',))
+    thread.start()
+    thread.join()
+
+    assert network.get_working_variant_id() == initial_variant_id
+
 
 if __name__ == '__main__':
     unittest.main()

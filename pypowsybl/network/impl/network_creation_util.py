@@ -260,7 +260,7 @@ Create an instance of an AC DC monopolar network case, for AC DC loadflow
 Returns:
     a new instance of an AC DC monopolar network case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -298,7 +298,7 @@ Create an instance of an AC DC bipolar network case, for AC DC loadflow
 Returns:
     a new instance of an AC DC bipolar network case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -343,7 +343,7 @@ Create an instance of an AC DC bipolar network with metallic return case, for AC
 Returns:
     a new instance of an AC DC bipolar network with metallic return case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -386,6 +386,41 @@ Returns:
                                       target_v_dc=-200.0, idle_loss=0.5, switching_loss=0.001, resistive_loss=0.2,
                                       dc_connected1=1, dc_connected2=1)
 
+    return n
+
+
+def create_ac_dc_back_to_back_network(allow_variant_multi_thread_access: bool = False) -> Network:
+    """
+    Create an AC DC back-to-back network case: two voltage source converters share their DC nodes, with no DC line
+    between them, and link two AC islands.
+
+    - AC island A: bus bA with generator gA.
+    - AC island B: bus bB with generator gB and load ldB (50 MW, 10 MVar).
+    - DC side: nodes dn1 and dn2, dn2 grounded by dg.
+    - Converter convA, on bA, holds the DC voltage at 400 kV (V_DC); converter convB, on bB, holds its AC active power
+      at -30 MW (P_PCC). Converters have no losses.
+
+    Returns:
+        a new instance of an AC DC back-to-back network case
+    """
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
+    n.create_dc_nodes(id='dn1', nominal_v=400.0)
+    n.create_dc_nodes(id='dn2', nominal_v=400.0)
+    n.create_dc_grounds(id='dg', r=0.0, dc_node_id='dn2')
+    for suffix in ('A', 'B'):
+        n.create_voltage_levels(id=f'vl{suffix}', topology_kind='BUS_BREAKER', nominal_v=400.0)
+        n.create_buses(id=f'b{suffix}', voltage_level_id=f'vl{suffix}')
+        n.create_generators(id=f'g{suffix}', voltage_level_id=f'vl{suffix}', bus_id=f'b{suffix}', target_p=0.0,
+                            min_p=-500.0, max_p=500.0, target_v=400.0, voltage_regulator_on=True)
+    n.create_loads(id='ldB', voltage_level_id='vlB', bus_id='bB', p0=50.0, q0=10.0)
+    n.create_voltage_source_converters(id='convA', voltage_level_id='vlA', bus1_id='bA', dc_node1_id='dn1',
+                                       dc_node2_id='dn2', voltage_regulator_on=False, control_mode='V_DC',
+                                       target_v_dc=400.0, target_q=0.0, idle_loss=0.0, switching_loss=0.0,
+                                       resistive_loss=0.0, dc_connected1=True, dc_connected2=True)
+    n.create_voltage_source_converters(id='convB', voltage_level_id='vlB', bus1_id='bB', dc_node1_id='dn1',
+                                       dc_node2_id='dn2', voltage_regulator_on=False, control_mode='P_PCC',
+                                       target_p=-30.0, target_q=0.0, idle_loss=0.0, switching_loss=0.0,
+                                       resistive_loss=0.0, dc_connected1=True, dc_connected2=True)
     return n
 
 

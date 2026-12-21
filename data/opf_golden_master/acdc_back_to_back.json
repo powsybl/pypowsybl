@@ -1,0 +1,70 @@
+{
+ "converged": true,
+ "objective": 0.0,
+ "state": {
+  "buses": {
+   "v_angle": {
+    "vlA_0": 0.0,
+    "vlB_0": 0.0
+   },
+   "v_mag": {
+    "vlA_0": 0.9514892329726375,
+    "vlB_0": 0.9514892329726375
+   }
+  },
+  "dc_nodes": {
+   "v": {
+    "dn1": 1.0,
+    "dn2": 0.0
+   }
+  },
+  "generators": {
+   "p": {
+    "gA": -0.3,
+    "gB": -0.2
+   },
+   "q": {
+    "gA": 0.0,
+    "gB": -0.1
+   },
+   "target_p": {
+    "gA": 0.3,
+    "gB": 0.2
+   },
+   "target_v": {
+    "gA": 0.9514892329726375,
+    "gB": 0.9514892329726375
+   }
+  },
+  "voltage_source_converters": {
+   "p_ac": {
+    "convA": 0.3,
+    "convB": -0.3
+   },
+   "p_dc1": {
+    "convA": -0.3,
+    "convB": 0.3
+   },
+   "p_dc2": {
+    "convA": -0.0,
+    "convB": 0.0
+   },
+   "q_ac": {
+    "convA": 0.0,
+    "convB": 0.0
+   },
+   "target_p": {
+    "convA": 0.3,
+    "convB": -0.3
+   },
+   "target_v_ac": {
+    "convA": 0.9514892329726375,
+    "convB": 0.9514892329726375
+   },
+   "target_v_dc": {
+    "convA": 1.0,
+    "convB": 1.0
+   }
+  }
+ }
+}

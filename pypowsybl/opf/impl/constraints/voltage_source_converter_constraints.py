@@ -14,45 +14,28 @@ from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
 class VoltageSourceConverterConstraints(Constraints):
+    """Losses and power balance of voltage source converters. Their setpoints are parts of the
+    controls of the problem."""
+
     def add(self, parameters: ModelParameters, network_cache: NetworkCache, variable_context: VariableContext,
             model: Model) -> None:
         for converter_num, converter_row in enumerate(network_cache.voltage_source_converters.itertuples(index=False)):
             with nl.graph():
-                dc_node1_id, dc_node2_id, bus1_id = converter_row.dc_node1_id, converter_row.dc_node2_id, converter_row.bus1_id
-                voltage_regulator_on, control_mode = converter_row.voltage_regulator_on, converter_row.control_mode
-                target_p, target_q, target_v_dc, target_v_ac = (converter_row.target_p, converter_row.target_q,
-                                                                converter_row.target_v_dc, converter_row.target_v_ac)
+                dc_node1_id, dc_node2_id = converter_row.dc_node1_id, converter_row.dc_node2_id
                 idle_loss, switching_loss, resistive_loss = (converter_row.idle_loss, converter_row.switching_loss,
                                                              converter_row.resistive_loss)
 
                 dc_node1_num = network_cache.dc_nodes.index.get_loc(dc_node1_id)
                 dc_node2_num = network_cache.dc_nodes.index.get_loc(dc_node2_id)
-                # TODO: raises KeyError '' for a converter disconnected on the AC side (empty bus1_id).
-                bus1_num = network_cache.buses.index.get_loc(bus1_id)
+                # TODO: raises KeyError '' for a converter disconnected on the AC side (empty bus1_id), which the
+                # check CONVERTERS_CONNECTED_ON_AC_SIDE rejects before the solve. The lookup is kept so that, without
+                # the check, such a converter fails instead of being solved without its AC side.
+                network_cache.buses.index.get_loc(converter_row.bus1_id)
                 v1_var = variable_context.v_dc_vars[dc_node1_num]
                 v2_var = variable_context.v_dc_vars[dc_node2_num]
 
-                bus1_v_var = variable_context.v_vars[bus1_num]
-                conv_q_var = variable_context.conv_q_vars[converter_num]
                 conv_p_var = variable_context.conv_p_vars[converter_num]
                 conv_i_var = variable_context.conv_i_vars[converter_num]
-
-                if control_mode == "P_PCC":
-                    # target_p follows the VSC AC-terminal load convention:
-                    # positive P_AC means the converter absorbs active power from the AC network.
-                    p_ac_eq = conv_p_var - target_p
-                    model.add_linear_constraint(p_ac_eq, poi.Eq, 0.0)
-
-                if control_mode == "V_DC":
-                    v_dc_eq = v1_var - v2_var - target_v_dc
-                    model.add_linear_constraint(v_dc_eq, poi.Eq, 0.0)
-
-                if voltage_regulator_on:
-                    bus1_v_eq = bus1_v_var - target_v_ac
-                    model.add_linear_constraint(bus1_v_eq, poi.Eq, 0.0)
-                else:
-                    q_ac_eq = conv_q_var - target_q
-                    model.add_linear_constraint(q_ac_eq, poi.Eq, 0.0)
 
                 # Converter losses are modeled from the DC current magnitude:
                 i_dc_var = nl.abs(conv_i_var)
@@ -61,5 +44,3 @@ class VoltageSourceConverterConstraints(Constraints):
                 # Thus rectifier: P_AC > 0, P_DC < 0; inverter: P_AC < 0, P_DC > 0.
                 conv_p_dc_eq = conv_p_var + conv_i_var * (v1_var - v2_var) - p_loss
                 model.add_nl_constraint(conv_p_dc_eq, poi.Eq, 0.0)
-                
-                

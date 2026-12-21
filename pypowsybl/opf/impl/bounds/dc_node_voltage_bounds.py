@@ -47,6 +47,7 @@ class DcNodeVoltageBounds(VariableBounds):
             model.set_variable_start(variable_context.v_dc_vars[dc_node_num], start_v)
 
         if unplaced_dc_node_ids:
-            logger.warning(
+            logger.log(
+                parameters.diagnostic_level(logging.WARNING),
                 f"{len(unplaced_dc_node_ids)} DC nodes have no path to a converter voltage setpoint "
                 f"or a ground, so they start from the solver default: {sorted(unplaced_dc_node_ids)}")

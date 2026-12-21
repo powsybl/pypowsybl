@@ -28,5 +28,5 @@ class BoundaryLineVoltageBounds(VariableBounds):
                 logger.log(TRACE_LEVEL, f"Add voltage magnitude bounds {v_bounds} to boundary line bus '{row.Index}' (num={bl_num})'")
                 bl_index = variable_context.bl_num_2_index[bl_num]
                 model.set_variable_bounds(variable_context.bl_v_vars[bl_index],
-                                          *Bounds.fix(row.Index, v_bounds.min_value, v_bounds.max_value))
+                                          *Bounds.fix(row.Index, v_bounds.min_value, v_bounds.max_value, parameters.diagnostic_level(logging.WARNING)))
                 model.set_variable_start(variable_context.bl_v_vars[bl_index], 1.0)

@@ -4,44 +4,100 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+from typing import TYPE_CHECKING
+
 from pandas import DataFrame
 
 from pypowsybl.network import Network
+from pypowsybl.opf.impl.check import Check, NetworkCheckError
+
+if TYPE_CHECKING:
+    from pypowsybl.opf.impl.problem.problem import OpfProblem
 
 
-def validate_acdc_network(network: Network) -> None:
-    """
-    Validate the ACDC network for ACDC OPF solver.
-
-    Performs pre-solver validation checks on the ACDC network to ensure consistency
-    and proper configuration before optimization.
-
-    Args:
-        network: The network to validate.
+def dc_lines_are_connected(network: Network, problem: 'OpfProblem') -> None:
+    """Every DC line is connected to a DC node on both sides.
 
     Raises:
-        ValueError: If any of the following conditions are violated:
-            - A DC component uses multiple nominal voltages.
-            - A DC component has no connected DcGround.
-            - A DC component has a converter but none in V_DC mode.
+        NetworkCheckError: If a DC line misses a DC node on one side.
+    """
+    if network.get_dc_nodes().empty:
+        return
+    check_no_dangling_dc_lines(network.get_dc_lines())
+
+
+def converters_are_connected_on_the_ac_side(network: Network, problem: 'OpfProblem') -> None:
+    """Every voltage source converter is connected to a bus on its AC side. The model cannot solve a converter
+    disconnected on its AC side yet.
+
+    Raises:
+        NetworkCheckError: If a voltage source converter is disconnected on its AC side.
+    """
+    converters = network.get_voltage_source_converters(attributes=['bus1_id'])
+    disconnected = sorted(converters.index[converters['bus1_id'].fillna('') == ''])
+    if disconnected:
+        raise NetworkCheckError(f"voltage source converters disconnected on their AC side: {disconnected}")
+
+
+def dc_components_have_one_nominal_voltage(network: Network, problem: 'OpfProblem') -> None:
+    """Every DC node has a nominal voltage, and all the DC nodes of a DC component have the same one.
+
+    Raises:
+        NetworkCheckError: If a DC node has no nominal voltage, or a DC component has several.
     """
     dc_nodes = network.get_dc_nodes()
     if dc_nodes.empty:
         return
+    check_dc_nodes_have_same_nominal_voltage_per_dc_component(
+        get_dc_nodes_with_component(dc_nodes, network.get_dc_buses()))
 
-    dc_buses = network.get_dc_buses()
-    dc_lines = network.get_dc_lines()
-    dc_grounds = network.get_dc_grounds()
-    voltage_source_converters = network.get_voltage_source_converters()
-    dc_nodes_with_component = get_dc_nodes_with_component(dc_nodes, dc_buses)
 
-    check_no_dangling_dc_lines(dc_lines)
+def dc_components_are_grounded(network: Network, problem: 'OpfProblem') -> None:
+    """Every DC component has a connected DC ground, which sets the reference of its DC voltages.
 
-    check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_component)
+    Raises:
+        NetworkCheckError: If a DC component has no connected DC ground.
+    """
+    dc_nodes = network.get_dc_nodes()
+    if dc_nodes.empty:
+        return
+    check_dc_components_have_a_connected_ground(
+        network.get_dc_grounds(), get_dc_nodes_with_component(dc_nodes, network.get_dc_buses()))
 
-    check_dc_components_have_a_connected_ground(dc_grounds, dc_nodes_with_component)
 
-    check_dc_components_have_a_power_balancing_v_dc_converter(voltage_source_converters, dc_nodes_with_component)
+def dc_components_have_a_v_dc_converter(network: Network, problem: 'OpfProblem') -> None:
+    """Every DC component that has a converter has one in V_DC mode, whose power is left free to balance the
+    resistive losses of the component.
+
+    Raises:
+        NetworkCheckError: If a DC component has converters, none of them in V_DC mode.
+    """
+    dc_nodes = network.get_dc_nodes()
+    if dc_nodes.empty:
+        return
+    check_dc_components_have_a_power_balancing_v_dc_converter(
+        network.get_voltage_source_converters(), get_dc_nodes_with_component(dc_nodes, network.get_dc_buses()))
+
+
+DC_LINES_CONNECTED = Check('DC lines connected on both sides', dc_lines_are_connected)
+CONVERTERS_CONNECTED_ON_AC_SIDE = Check('Converters connected on their AC side',
+                                        converters_are_connected_on_the_ac_side)
+ONE_DC_NOMINAL_VOLTAGE = Check('One nominal voltage per DC component', dc_components_have_one_nominal_voltage)
+DC_COMPONENTS_GROUNDED = Check('A connected ground per DC component', dc_components_are_grounded)
+V_DC_CONVERTER_PER_DC_COMPONENT = Check('A V_DC converter per DC component', dc_components_have_a_v_dc_converter)
+
+DEFAULT_CHECKS: tuple[Check, ...] = (
+    DC_LINES_CONNECTED,
+    CONVERTERS_CONNECTED_ON_AC_SIDE,
+    ONE_DC_NOMINAL_VOLTAGE,
+    DC_COMPONENTS_GROUNDED,
+    V_DC_CONVERTER_PER_DC_COMPONENT,
+)
+
+
+def default_checks() -> list[Check]:
+    """Return a new list of the checks of the predefined problems, in the order they run."""
+    return list(DEFAULT_CHECKS)
 
 
 def get_dc_nodes_with_component(dc_nodes: DataFrame, dc_buses: DataFrame) -> DataFrame:
@@ -63,8 +119,7 @@ def check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_comp
             dc_nodes_with_component[dc_nodes_with_component["nominal_v"].isna()].index
         )
 
-        raise ValueError(
-            "Invalid detailed-DC network for ACDC OPF: "
+        raise NetworkCheckError(
             f"some DC nodes have no nominal voltage: {nodes_without_nominal_v}"
         )
 
@@ -74,8 +129,7 @@ def check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_comp
         if len(nominal_voltages) != 1:
             component_node_ids = sorted(component_nodes.index)
 
-            raise ValueError(
-                "Invalid detailed-DC network for ACDC OPF: "
+            raise NetworkCheckError(
                 f"DC component {dc_component} has several nominal voltages: {nominal_voltages}. "
                 f"DC nodes: {component_node_ids}"
             )
@@ -100,8 +154,7 @@ def check_dc_components_have_a_connected_ground(
     ungrounded_components = all_dc_components - grounded_components
 
     if ungrounded_components:
-        raise ValueError(
-            "Invalid detailed-DC network for ACDC OPF: "
+        raise NetworkCheckError(
             "DC components have no connected ground: "
             f"{sorted(ungrounded_components)}"
         )
@@ -131,8 +184,7 @@ def check_dc_components_have_a_power_balancing_v_dc_converter(
     components_missing_one = components_with_a_converter - components_with_a_v_dc_converter
 
     if components_missing_one:
-        raise ValueError(
-            "Invalid detailed-DC network for ACDC OPF: "
+        raise NetworkCheckError(
             "DC components have a converter but none in V_DC mode to absorb resistive losses: "
             f"{sorted(components_missing_one)}"
         )
@@ -145,7 +197,6 @@ def check_no_dangling_dc_lines(dc_lines: DataFrame) -> None:
             invalid_lines.append(str(row.Index))
 
     if invalid_lines:
-        raise ValueError(
-            "Invalid detailed-DC network for ACDC OPF: "
-            f"DC lines must be connected on both sides. Invalid lines: {sorted(invalid_lines)}"
+        raise NetworkCheckError(
+            f"DC lines missing a DC node on one side: {sorted(invalid_lines)}"
         )

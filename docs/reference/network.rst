@@ -47,6 +47,10 @@ Following methods may be used to create a new network instance:
    create_dc_detailed_vsc_symmetrical_monopole_network
    create_dc_detailed_vsc_asymmetrical_monopole_network
    create_dc_detailed_dc_switch_2_nodes
+   create_ac_dc_monopolar_network
+   create_ac_dc_bipolar_network
+   create_ac_dc_bipolar_network_with_metallic_return
+   create_ac_dc_back_to_back_network
 
 
 Network properties

@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 from abc import ABC, abstractmethod
+from typing import Optional
 
 from pyoptinterface import ExprBuilder
 
@@ -14,13 +15,36 @@ from pypowsybl.opf.impl.model.variable_context import VariableContext
 
 
 class CostFunction(ABC):
-    def __init__(self, name: str):
-        self._name = name
+    """What an optimal power flow minimizes, besides the control penalties of the problem.
+
+    Subclasses implement :meth:`create`. Its arguments, the network data cache and the optimization variables, are
+    internal classes: their interface may change without notice.
+
+    A run works on a deep copy of the problem, cost function included, so an instance must support
+    ``copy.deepcopy``. The run calls :meth:`create` on the copy: state stored during the call is found on
+    ``result.problem.cost_function``, not on the instance passed. Avoid holding large objects, such as a
+    ``Network``, which would be copied at each run; read what is needed from them when building the instance.
+
+    Args:
+        name: Name shown in the logs. Defaults to the name of the class.
+    """
+
+    def __init__(self, name: Optional[str] = None):
+        self._name = name if name is not None else type(self).__name__
 
     @property
     def name(self) -> str:
+        """Name shown in the logs."""
         return self._name
 
     @abstractmethod
     def create(self, network_cache: NetworkCache, variable_context: VariableContext) -> ExprBuilder:
-        pass
+        """Build the expression to minimize.
+
+        Args:
+            network_cache: Network data, in per unit.
+            variable_context: Optimization variables of the network elements.
+
+        Returns:
+            A linear or quadratic pyoptinterface expression.
+        """

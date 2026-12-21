@@ -44,10 +44,10 @@ class OpfModel:
         logger.info("Building model...")
         start = time.perf_counter()
 
-        model = create_model(parameters.solver_type, parameters.solver_options)
+        model = create_model(parameters.solver_type, parameters.solver_options, parameters.verbosity)
 
         # create variables
-        variable_context = VariableContext.build(network_cache, model)
+        variable_context = VariableContext.build(network_cache, model, parameters.verbosity)
 
         # variable bounds
         for variable_bound in variable_bounds:
