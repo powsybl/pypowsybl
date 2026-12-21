@@ -3634,5 +3634,6 @@ def test_ac_dc_network_with_multi_thread_access_keeps_a_working_variant_per_thre
 
     assert network.get_working_variant_id() == initial_variant_id
 
+
 if __name__ == '__main__':
     unittest.main()

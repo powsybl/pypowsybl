@@ -134,15 +134,19 @@ def test_custom_check_rejects_a_dc_component_whose_bands_are_all_closed():
     network = create_multi_terminal_p_pcc_network()
     network.update_voltage_source_converters(id=['convA', 'convC'], min_p=[0.0, 0.0], max_p=[0.0, 0.0],
                                              target_p=[0.0, 0.0])
+    problem = custom_problem()
 
     with pytest.raises(NetworkCheckError, match=OPEN_POWER_BAND.title) as error:
-        pp.opf.run(network, custom_problem())
+        pp.opf.run(network, problem)
 
     assert error.value.check == OPEN_POWER_BAND
 
 
 def test_the_predefined_problem_rejects_this_network():
+    network = create_multi_terminal_p_pcc_network()
+    problem = catalog.dc_loss_minimization()
+
     with pytest.raises(NetworkCheckError, match=V_DC_CONVERTER_PER_DC_COMPONENT.title) as error:
-        pp.opf.run(create_multi_terminal_p_pcc_network(), catalog.dc_loss_minimization())
+        pp.opf.run(network, problem)
 
     assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT

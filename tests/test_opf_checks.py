@@ -43,9 +43,10 @@ def create_monopolar_network_without_v_dc_converter() -> Network:
 
 def test_predefined_problem_rejects_a_dc_component_without_v_dc_converter():
     network = create_monopolar_network_without_v_dc_converter()
+    problem = loadflow_with_free_converter_active_power()
 
     with pytest.raises(NetworkCheckError, match=V_DC_CONVERTER_PER_DC_COMPONENT.title) as error:
-        pp.opf.run(network, loadflow_with_free_converter_active_power())
+        pp.opf.run(network, problem)
 
     assert error.value.check == V_DC_CONVERTER_PER_DC_COMPONENT
 
@@ -90,12 +91,12 @@ def test_a_failing_check_stops_the_run_before_the_solve():
     pd.testing.assert_frame_equal(network.get_buses(), buses_before)
 
 
-
 def test_predefined_problem_rejects_a_converter_disconnected_on_its_ac_side():
     network = pp.network.create_ac_dc_bipolar_network()
     network.update_voltage_source_converters(id='conv23', connected1=False)
+    problem = catalog.loadflow()
 
     with pytest.raises(NetworkCheckError, match=f"{CONVERTERS_CONNECTED_ON_AC_SIDE.title}: .*conv23") as error:
-        pp.opf.run(network, catalog.loadflow())
+        pp.opf.run(network, problem)
 
     assert error.value.check == CONVERTERS_CONNECTED_ON_AC_SIDE

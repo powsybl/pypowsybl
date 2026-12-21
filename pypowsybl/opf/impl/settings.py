@@ -69,7 +69,8 @@ class Settings:
         bounds = self.default_voltage_bounds
         if not (isinstance(bounds, (tuple, list)) and len(bounds) == 2
                 and all(isinstance(bound, Real) and not isinstance(bound, bool) for bound in bounds)):
-            raise TypeError(f"default_voltage_bounds must be a tuple or a list of two numbers (min, max), got {bounds!r}")
+            raise TypeError("default_voltage_bounds must be a tuple or a list of two numbers (min, max), "
+                            f"got {bounds!r}")
         if not all(math.isfinite(bound) for bound in bounds):
             raise ValueError(f"default_voltage_bounds must be finite, got {bounds!r}")
         # A tuple keeps the settings immutable and hashable. The dataclass is frozen, hence object.__setattr__.

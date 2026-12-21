@@ -129,11 +129,13 @@ def _check_control(target: Target, treatment: Any) -> None:
                          f"{', '.join(names[:-1])} or {names[-1]}, got {treatment!r}")
 
 
-def _add_penalty(cost: ExprBuilder, penalty: Penalized, delta: ExprBuilder) -> None:
+def _penalty_cost(penalty: Penalized, delta: ExprBuilder) -> ExprBuilder:
+    cost = poi.ExprBuilder()
     if penalty.quadratic:
         cost += penalty.quadratic * delta * delta
     if penalty.linear:
         cost += penalty.linear * delta
+    return cost
 
 
 def _voltage_delta(network_cache: NetworkCache, variable_context: VariableContext, bus_id: Any,
@@ -188,9 +190,10 @@ class ProblemCostFunction(CostFunction):
                 delta = poi.ExprBuilder()
                 delta += variable_context.gen_p_vars[gen_num]  # load sign convention
                 delta += row.target_p
-                _add_penalty(cost, p_penalty, delta)
+                cost += _penalty_cost(p_penalty, delta)
             if v_penalty is not None and row.voltage_regulator_on:
-                _add_penalty(cost, v_penalty, _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v))
+                delta = _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v)
+                cost += _penalty_cost(v_penalty, delta)
 
     def _add_battery_penalties(self, cost: ExprBuilder, network_cache: NetworkCache,
                                variable_context: VariableContext) -> None:
@@ -203,9 +206,10 @@ class ProblemCostFunction(CostFunction):
                 delta = poi.ExprBuilder()
                 delta += variable_context.bat_p_vars[bat_num]  # load sign convention
                 delta += row.target_p
-                _add_penalty(cost, p_penalty, delta)
+                cost += _penalty_cost(p_penalty, delta)
             if v_penalty is not None and row.voltage_regulator_on:
-                _add_penalty(cost, v_penalty, _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v))
+                delta = _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v)
+                cost += _penalty_cost(v_penalty, delta)
 
     def _add_vsc_converter_station_penalties(self, cost: ExprBuilder, network_cache: NetworkCache,
                                              variable_context: VariableContext) -> None:
@@ -222,9 +226,10 @@ class ProblemCostFunction(CostFunction):
                 delta = poi.ExprBuilder()
                 delta += variable_context.vsc_cs_p_vars[vsc_cs_num]
                 delta -= row.target_p
-                _add_penalty(cost, p_penalty, delta)
+                cost += _penalty_cost(p_penalty, delta)
             if v_penalty is not None and row.voltage_regulator_on:
-                _add_penalty(cost, v_penalty, _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v))
+                delta = _voltage_delta(network_cache, variable_context, row.bus_id, row.target_v)
+                cost += _penalty_cost(v_penalty, delta)
 
     def _add_voltage_source_converter_penalties(self, cost: ExprBuilder, network_cache: NetworkCache,
                                                 variable_context: VariableContext) -> None:
@@ -242,19 +247,19 @@ class ProblemCostFunction(CostFunction):
                 delta = poi.ExprBuilder()
                 delta += variable_context.conv_p_vars[conv_num]
                 delta -= row.target_p
-                _add_penalty(cost, p_penalty, delta)
+                cost += _penalty_cost(p_penalty, delta)
             if v_dc_penalty is not None and row.control_mode == 'V_DC':
                 # DC voltage across the converter, from dc_node1 to dc_node2.
                 delta = poi.ExprBuilder()
                 delta += variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node1_id)]
                 delta -= variable_context.v_dc_vars[network_cache.dc_nodes.index.get_loc(row.dc_node2_id)]
                 delta -= row.target_v_dc
-                _add_penalty(cost, v_dc_penalty, delta)
+                cost += _penalty_cost(v_dc_penalty, delta)
             if v_penalty is not None and row.voltage_regulator_on:
-                _add_penalty(cost, v_penalty,
-                             _voltage_delta(network_cache, variable_context, row.bus1_id, row.target_v_ac))
+                delta = _voltage_delta(network_cache, variable_context, row.bus1_id, row.target_v_ac)
+                cost += _penalty_cost(v_penalty, delta)
             if q_penalty is not None and not row.voltage_regulator_on:
                 delta = poi.ExprBuilder()
                 delta += variable_context.conv_q_vars[conv_num]
                 delta -= row.target_q
-                _add_penalty(cost, q_penalty, delta)
+                cost += _penalty_cost(q_penalty, delta)
