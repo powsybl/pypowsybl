@@ -66,4 +66,5 @@ def _run_checks(network: Network, problem: OpfProblem) -> None:
         try:
             check.function(network, problem)
         except NetworkCheckError as error:
-            raise NetworkCheckError(error.detail, check) from error
+            error.check = check
+            raise

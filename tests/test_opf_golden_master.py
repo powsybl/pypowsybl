@@ -4,15 +4,15 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
-"""Golden master of the OPF solutions, used as a non-regression net during the OPF API refactoring.
+"""Golden master of the OPF solutions.
 
 Each case runs the OPF, through run_ac and through run() on the matching predefined problem, then compares the
-network state written back (per unit) and the objective value with a recorded file, within absolute tolerances. The
-tolerances are above the solver noise across platforms and well below the effect of a wiring error (missing penalty
-or limit, parameter not passed on, fallback ignored).
+network state written back (per unit), and the objective value of run(), with a recorded file, within absolute
+tolerances. The tolerances are above the solver noise across platforms and well below the effect of a wiring error
+(missing penalty or limit, parameter not passed on, fallback ignored).
 
-The recorded files come from the legacy formulation of each mode, before the refactoring. Regenerating them records
-the current formulation, through run() on the predefined problems.
+The recorded network states come from the legacy formulation of each mode, and the objective values from run() on
+the predefined problems. Regenerating the files records both from run() on the predefined problems.
 
 To regenerate the recorded files, from the ``tests`` directory::
 
@@ -31,13 +31,15 @@ import pytest
 
 import pypowsybl as pp
 from pypowsybl.network import Network
-from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode
+from pypowsybl.opf import OptimalPowerFlowParameters, OptimalPowerFlowMode, run
 from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, predefined_problems
-from pypowsybl.opf.impl.run import run
 from opf_networks import create_ac_dc_bipolar_with_voltage_regulator_on
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
+
+# These tests exercise the deprecated legacy entry point on purpose.
+pytestmark = pytest.mark.filterwarnings('ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning')
 
 GOLDEN_MASTER_DIR = pathlib.Path(__file__).parent.parent / 'data' / 'opf_golden_master'
 TOLERANCE = 1e-3

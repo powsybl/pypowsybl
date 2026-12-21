@@ -32,6 +32,9 @@ import pypowsybl.opf as opf
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
+# These tests exercise the deprecated legacy entry point on purpose.
+pytestmark = pytest.mark.filterwarnings('ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning')
+
 # Without this OpenLoadFlow refuses detailed-DC networks, with a message easy to misread as a lack
 # of support.
 LOADFLOW_PARAMETERS = lf.Parameters(provider_parameters={"acDcNetwork": "true"})

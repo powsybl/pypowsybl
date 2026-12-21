@@ -18,7 +18,7 @@ A standard load flow solves for branch flows and bus voltages from specified set
 
 OPF follows PowSyBl/IIDM conventions for signs and units.
 
-In AC/DC mode, OPF solves a coupled model with AC buses, detailed DC nodes and lines, and voltage source converters (VSCs) linking the AC and DC sides.
+OPF solves a coupled model with AC buses, detailed DC nodes and lines, and voltage source converters (VSCs) linking the AC and DC sides.
 
 For the complete description of the classes and functions, see the :doc:`OPF API reference </reference/opf>`.
 

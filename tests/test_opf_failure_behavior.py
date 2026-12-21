@@ -17,6 +17,9 @@ from pypowsybl.opf.impl.opf import OptimalPowerFlowParameters
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
+# These tests exercise the deprecated legacy entry point on purpose.
+pytestmark = pytest.mark.filterwarnings('ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning')
+
 
 def test_run_ac_does_not_write_back_network_on_infeasible_solve():
     """red->green: run_ac used to overwrite the network with the infeasible solve's stopping

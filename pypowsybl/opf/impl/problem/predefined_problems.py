@@ -22,13 +22,9 @@ _CONVERTER_SETPOINTS = tuple(Target(ElementType.VOLTAGE_SOURCE_CONVERTER, quanti
                              for quantity in (Quantity.ACTIVE_POWER, Quantity.DC_VOLTAGE, Quantity.VOLTAGE,
                                               Quantity.REACTIVE_POWER))
 
-# Each predefined problem reproduces exactly the objective and the limits of a mode of the legacy entry point run_ac,
-# which the documentation no longer presents: loadflow() is the LOADFLOW mode, redispatching() the REDISPATCHING mode
-# and dc_loss_minimization() the ACDC mode. The latter no longer carries the name of its mode because that mode did
-# not treat the setpoints of voltage source converters as controls, whereas the problem declares them Fixed. The
-# legacy modes held these setpoints by equalities of the model; the problems hold them by Fixed controls, which pose
-# the same equalities. loadflow() thus drops the penalty of these setpoints, which the equalities made zero at the
-# solution.
+# Each predefined problem reproduces the objective and the limits of a mode of the deprecated run_ac: loadflow() the
+# LOADFLOW mode, redispatching() the REDISPATCHING mode and dc_loss_minimization() the ACDC mode. The setpoints of
+# voltage source converters are held by Fixed controls, so a penalty on them would be zero at the solution.
 
 
 def _with_converter_setpoints_fixed(controls: dict[Target, ControlTreatment]) -> dict[Target, ControlTreatment]:

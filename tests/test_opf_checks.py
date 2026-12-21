@@ -89,7 +89,9 @@ def test_a_failing_check_stops_the_run_before_the_solve():
     pd.testing.assert_frame_equal(network.get_buses(), buses_before)
 
 
-@pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()), pp.opf.run_ac],
+@pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()),
+                                     pytest.param(pp.opf.run_ac, marks=pytest.mark.filterwarnings(
+                                         'ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning'))],
                          ids=['run', 'run_ac'])
 def test_an_empty_network_is_rejected(run_opf):
     with pytest.raises(NetworkCheckError, match=NON_EMPTY_NETWORK.title) as error:

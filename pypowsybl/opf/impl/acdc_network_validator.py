@@ -117,7 +117,6 @@ def check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_comp
         )
 
         raise NetworkCheckError(
-            "Invalid detailed-DC network for ACDC OPF: "
             f"some DC nodes have no nominal voltage: {nodes_without_nominal_v}"
         )
 
@@ -128,7 +127,6 @@ def check_dc_nodes_have_same_nominal_voltage_per_dc_component(dc_nodes_with_comp
             component_node_ids = sorted(component_nodes.index)
 
             raise NetworkCheckError(
-                "Invalid detailed-DC network for ACDC OPF: "
                 f"DC component {dc_component} has several nominal voltages: {nominal_voltages}. "
                 f"DC nodes: {component_node_ids}"
             )
@@ -154,7 +152,6 @@ def check_dc_components_have_a_connected_ground(
 
     if ungrounded_components:
         raise NetworkCheckError(
-            "Invalid detailed-DC network for ACDC OPF: "
             "DC components have no connected ground: "
             f"{sorted(ungrounded_components)}"
         )
@@ -185,7 +182,6 @@ def check_dc_components_have_a_power_balancing_v_dc_converter(
 
     if components_missing_one:
         raise NetworkCheckError(
-            "Invalid detailed-DC network for ACDC OPF: "
             "DC components have a converter but none in V_DC mode to absorb resistive losses: "
             f"{sorted(components_missing_one)}"
         )
@@ -199,6 +195,5 @@ def check_no_dangling_dc_lines(dc_lines: DataFrame) -> None:
 
     if invalid_lines:
         raise NetworkCheckError(
-            "Invalid detailed-DC network for ACDC OPF: "
-            f"DC lines must be connected on both sides. Invalid lines: {sorted(invalid_lines)}"
+            f"DC lines missing a DC node on one side: {sorted(invalid_lines)}"
         )

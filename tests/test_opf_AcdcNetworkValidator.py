@@ -301,7 +301,7 @@ def test_check_no_dangling_dc_lines_rejects_line_missing_one_side():
         index=["valid_line", "dangling_line"],
     )
 
-    with pytest.raises(NetworkCheckError, match="DC lines must be connected on both sides"):
+    with pytest.raises(NetworkCheckError, match="DC lines missing a DC node on one side"):
         check_no_dangling_dc_lines(dc_lines)
 
 
@@ -311,7 +311,7 @@ def test_check_no_dangling_dc_lines_rejects_disconnected_existing_dc_line():
     dc_lines = network.get_dc_lines()
     dc_lines.loc["dc_line", "dc_node2_id"] = None
 
-    with pytest.raises(NetworkCheckError, match="DC lines must be connected on both sides"):
+    with pytest.raises(NetworkCheckError, match="DC lines missing a DC node on one side"):
         check_no_dangling_dc_lines(dc_lines)
 
 

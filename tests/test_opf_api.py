@@ -324,6 +324,7 @@ def test_never_write_back_leaves_the_network_unchanged():
         pd.testing.assert_frame_equal(getattr(network, f'get_{table}')(), df)
 
 
+@pytest.mark.filterwarnings('ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning')
 def test_global_settings_do_not_change_the_legacy_entry_point():
     pp.opf.set_settings(Settings(write_back=WriteBack.NEVER))
     network = pp.network.create_ieee14()

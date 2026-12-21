@@ -37,6 +37,9 @@ from pypowsybl.opf.impl.target import Quantity
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
 
+# These tests exercise the deprecated legacy entry point on purpose.
+pytestmark = pytest.mark.filterwarnings('ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning')
+
 # Also the values of pp.network.create_ac_dc_back_to_back_network.
 V_DC_REF_KV = 400.0
 P_REF_B_MW = -30.0
