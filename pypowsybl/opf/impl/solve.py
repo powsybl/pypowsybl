@@ -10,14 +10,15 @@ import time
 from typing import NamedTuple
 
 import pyoptinterface as poi
-from pypowsybl._pypowsybl import ElementType
 
+from pypowsybl._pypowsybl import ElementType
 from pypowsybl.network import Network
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.opf_model import OpfModel
 from pypowsybl.opf.impl.network_statistics import NetworkStatistics
 from pypowsybl.opf.impl.settings import Settings, Verbosity, WriteBack
 from pypowsybl.opf.impl.translator import Translation
+
 logger = logging.getLogger(__name__)
 
 

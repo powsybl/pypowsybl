@@ -5,6 +5,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+import warnings
 from typing import Callable, Optional
 
 from pypowsybl.network import Network
@@ -13,6 +14,9 @@ from pypowsybl.opf.impl.problem import AcDcModel, OpfProblem, predefined_problem
 from pypowsybl.opf.impl.run import run
 from pypowsybl.opf.impl.settings import Settings, WriteBack
 from pypowsybl.opf.impl.solve_parameters import SolveParameters
+
+_DEPRECATION_MESSAGE = ('run_ac and OptimalPowerFlow are deprecated, use pypowsybl.opf.run with a problem of '
+                        'pypowsybl.opf.catalog instead: see "Migrating from run_ac" in the OPF user guide')
 
 # Settings of the legacy entry points, independent of the global settings.
 _LEGACY_SETTINGS = Settings(write_back=WriteBack.ON_SUCCESS)
@@ -42,13 +46,20 @@ _PREDEFINED_PROBLEMS: dict[OptimalPowerFlowMode, Callable[[], OpfProblem]] = {
 # export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$HOME/mumps/lib:$HOME/ipopt/lib
 #
 class OptimalPowerFlow:
+    """Deprecated: use :func:`pypowsybl.opf.run` instead."""
+
     def __init__(self, network: Network) -> None:
         self._network = network
 
     def run(self, parameters: OptimalPowerFlowParameters) -> bool:
-        solve_parameters = SolveParameters(engine=parameters.solver_type,
-                                           engine_options=dict(parameters.solver_options))
-        return run(self._network, _to_problem(parameters), solve_parameters, _LEGACY_SETTINGS).converged
+        warnings.warn(_DEPRECATION_MESSAGE, DeprecationWarning, stacklevel=2)
+        return _run_legacy(self._network, parameters)
+
+
+def _run_legacy(network: Network, parameters: OptimalPowerFlowParameters) -> bool:
+    solve_parameters = SolveParameters(engine=parameters.solver_type,
+                                       engine_options=dict(parameters.solver_options))
+    return run(network, _to_problem(parameters), solve_parameters, _LEGACY_SETTINGS).converged
 
 
 def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
@@ -63,10 +74,12 @@ def _to_problem(parameters: OptimalPowerFlowParameters) -> OpfProblem:
     return problem
 
 
-# run_ac, OptimalPowerFlowParameters and OptimalPowerFlowMode are the legacy entry point. They are deliberately left
-# out of the reference documentation and the user guide.
+# run_ac, OptimalPowerFlowParameters and OptimalPowerFlowMode are the deprecated legacy entry point. They are left out
+# of the reference documentation; the user guide only explains how to migrate from them.
 def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = None) -> bool:
     """Run AC optimal power flow on the provided network.
+
+    Deprecated: use :func:`pypowsybl.opf.run` with a problem of ``pypowsybl.opf.catalog`` instead.
 
     Args:
         network (Network): The network on which to solve the optimal power flow.
@@ -76,7 +89,7 @@ def run_ac(network: Network, parameters: Optional[OptimalPowerFlowParameters] = 
     Returns:
         bool: True if the optimization terminated with an optimal or locally solved status, False otherwise.
     """
+    warnings.warn(_DEPRECATION_MESSAGE, DeprecationWarning, stacklevel=2)
     if parameters is None:
         parameters = OptimalPowerFlowParameters()
-    opf = OptimalPowerFlow(network)
-    return opf.run(parameters)
+    return _run_legacy(network, parameters)

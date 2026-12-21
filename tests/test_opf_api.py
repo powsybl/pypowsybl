@@ -11,8 +11,8 @@ import pytest
 
 import pypowsybl as pp
 from pypowsybl.network import ElementType
-from pypowsybl.opf import (Fixed, NetworkModel, OpfProblem, Penalized, Quantity, Settings, Target, Variable,
-                           WriteBack, catalog)
+from pypowsybl.opf import (Fixed, NetworkModel, OpfProblem, Penalized, Quantity, Settings, SolveParameters, Target,
+                           Variable, WriteBack, catalog)
 
 from opf_networks import (SMALL_NETWORK_NOMINAL_V_KV, SMALL_NETWORK_TARGET_V_PU, create_multi_terminal_p_pcc_network,
                           create_one_bus_network, create_two_bus_network, two_bus_sending_end_voltage_pu)
@@ -298,6 +298,13 @@ def test_network_model_other_than_acdc_is_rejected():
     problem.model = OtherModel()
     with pytest.raises(ValueError, match='OtherModel'):
         pp.opf.run(pp.network.create_ieee14(), problem)
+
+
+def test_solver_option_that_cannot_be_set_is_rejected_with_its_name_and_value():
+    parameters = SolveParameters(engine_options={'tol': [1e-6]})
+
+    with pytest.raises(ValueError, match=r"IPOPT option 'tol' to \[1e-06\]"):
+        pp.opf.run(pp.network.create_ieee14(), catalog.loadflow(), parameters)
 
 
 # Network tables written back by the OPF.

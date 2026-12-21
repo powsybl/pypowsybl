@@ -144,14 +144,12 @@ def create_model(solver_type: SolverType, solver_options: dict[str, object],
     else:
         raise ValueError(f"Unsupported solver type: {solver_type}")
 
-    # Apply the solver-specific raw parameters. Knitro raises on an option it does not know. Ipopt does not: it
-    # ignores the option and prints a message when it solves, so nothing can be rejected here.
+    # Apply the solver-specific raw parameters. Knitro raises on an option it does not know or on a value of the
+    # wrong type. Ipopt does not reject an unknown option: it ignores it and prints a message when it solves.
     for name, value in solver_options.items():
         try:
             model.set_raw_parameter(str(name), value)
         except Exception as e:
-            if solver_type == SolverType.KNITRO:
-                raise ValueError(f"Unknown {solver_type.name} option: '{name}'") from e
-            raise
+            raise ValueError(f"Cannot set the {solver_type.name} option '{name}' to {value!r}: {e}") from e
 
     return model

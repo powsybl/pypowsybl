@@ -260,7 +260,7 @@ Create an instance of an AC DC monopolar network case, for AC DC loadflow
 Returns:
     a new instance of an AC DC monopolar network case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -298,7 +298,7 @@ Create an instance of an AC DC bipolar network case, for AC DC loadflow
 Returns:
     a new instance of an AC DC bipolar network case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -343,7 +343,7 @@ Create an instance of an AC DC bipolar network with metallic return case, for AC
 Returns:
     a new instance of an AC DC bipolar network with metallic return case
 """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn3p', nominal_v=400)
     n.create_dc_nodes(id='dn3n', nominal_v=400)
     n.create_dc_nodes(id='dn4p', nominal_v=400)
@@ -403,7 +403,7 @@ def create_ac_dc_back_to_back_network(allow_variant_multi_thread_access: bool = 
     Returns:
         a new instance of an AC DC back-to-back network case
     """
-    n = pp.network.create_empty()
+    n = pp.network.create_empty(allow_variant_multi_thread_access=allow_variant_multi_thread_access)
     n.create_dc_nodes(id='dn1', nominal_v=400.0)
     n.create_dc_nodes(id='dn2', nominal_v=400.0)
     n.create_dc_grounds(id='dg', r=0.0, dc_node_id='dn2')

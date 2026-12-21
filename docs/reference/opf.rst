@@ -68,7 +68,8 @@ Controls and limits are keyed by a target, whose quantity is one of:
 Checks of the network
 ---------------------
 
-The ``checks`` module holds the checks of the network run before the solve. The checks of the predefined problems
+The ``checks`` module holds the checks of the network run before the solve. The function of a check raises a
+``NetworkCheckError`` when the network fails it. The checks of the predefined problems
 are ``NON_EMPTY_NETWORK``, ``DC_LINES_CONNECTED``, ``ONE_DC_NOMINAL_VOLTAGE``, ``DC_COMPONENTS_GROUNDED`` and
 ``V_DC_CONVERTER_PER_DC_COMPONENT``, gathered in that order in the tuple ``DEFAULT_CHECKS``.
 

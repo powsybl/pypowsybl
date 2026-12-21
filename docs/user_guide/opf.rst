@@ -79,9 +79,8 @@ An :class:`OpfProblem` has five parts:
 - ``controls``: for each control, how it is treated;
 - ``limits``: which limits are enforced, and fallbacks for limits the network does not give;
 - ``model``: which network equations are solved;
-- ``checks``: checks of the network run before the solve, in the order of the dictionary. Empty by default; the
-  predefined problems carry the checks provided. Checks are indexed so that they can
-  be easily removed or changed when implementing new problems.
+- ``checks``: checks of the network run before the solve, in the order of the list. Empty by default; the
+  predefined problems carry the checks of :func:`checks.default_checks`.
 
 Controls
 ~~~~~~~~
@@ -106,6 +105,11 @@ For generators, batteries and VSC converter stations, the elements that carry a 
 
 - active power: connected generators and batteries, rectifier VSC converter stations;
 - voltage: elements with ``voltage_regulator_on``, on the bus they are connected to.
+
+.. note::
+
+    A network with batteries cannot be solved for now: running an OPF on it raises a ``PyPowsyblError`` while
+    the network data is read.
 
 For instance, to let the active power of generators move freely in the load flow problem:
 
@@ -166,7 +170,7 @@ The bounds of the network variables are always enforced: bus voltages, active an
   converter stations are narrowed (0.1 by default);
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none.
 
-For now limits of detailled DC equipment use fixed placeholders.
+For now limits of detailed DC equipment use fixed placeholders.
 
 Network model
 ~~~~~~~~~~~~~
@@ -182,6 +186,21 @@ built from the network data cache and the optimization variables.
 
 Like the rest of the problem, the cost function is deep copied when the run starts: it must support
 ``copy.deepcopy``.
+
+Checks
+~~~~~~
+
+A :class:`checks.Check` pairs a title with a function ``(network, problem) -> None`` that raises a
+:class:`checks.NetworkCheckError` when the network does not meet its condition. The run raises it again with the
+check attached: its message starts with the title and its ``check`` attribute is the check that failed. Any other
+exception raised by the function goes through unchanged. The checks of the predefined problems
+are objects of the module ``opf.checks``, so that they can be removed or added back:
+
+.. code-block:: python
+
+    problem = opf.catalog.loadflow()
+    problem.checks.remove(opf.checks.DC_COMPONENTS_GROUNDED)
+    problem.checks.append(opf.checks.Check('Bus count', my_check))
 
 
 Solver
@@ -212,7 +231,7 @@ Settings
 - ``write_back``: when the solution is written back to the network. With ``WriteBack.ON_SUCCESS``, the default, it is
   written when the solve converges. With ``WriteBack.NEVER``, the network is left unchanged;
 - ``verbosity``: how much the run writes. ``Verbosity.NORMAL``, the default, keeps the output of the solver and the
-  logs as they are. ``Verbosity.SILENT`` removes most output of the solver.
+  logs as they are. ``Verbosity.SILENT`` removes most output of the solver;
 - ``default_voltage_bounds``: voltage bounds (min, max), in per unit, for buses whose voltage level has none, unless
   the problem sets them. (0.8, 1.1) by default.
 
@@ -241,3 +260,38 @@ Results
 
 When the solution is written back, the computed operating point and the power flow results are stored in the
 network, and can be read from the usual network dataframes.
+
+
+Migrating from run_ac
+---------------------
+
+``run_ac``, ``OptimalPowerFlow``, ``OptimalPowerFlowParameters`` and ``OptimalPowerFlowMode`` are deprecated. Each
+legacy parameter has its place in the new API:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Legacy
+     - New API
+   * - ``mode=OptimalPowerFlowMode.LOADFLOW``, ``REDISPATCHING``, ``ACDC``
+     - ``catalog.loadflow()``, ``catalog.redispatching()``, ``catalog.dc_loss_minimization()``
+   * - ``reactive_bounds_reduction``, ``default_voltage_bounds``
+     - ``problem.limits.reactive_bounds_reduction``, ``problem.limits.default_voltage_bounds``
+   * - ``twt_split_shunt_admittance``
+     - ``problem.model = AcDcModel(twt_split_shunt_admittance=True)``
+   * - ``solver_type``, ``solver_options``
+     - ``SolveParameters(engine=..., engine_options=...)``
+   * - ``True`` or ``False`` returned
+     - ``result.converged``
+
+For instance:
+
+.. code-block:: python
+
+    # Before
+    opf.run_ac(network, opf.OptimalPowerFlowParameters(mode=opf.OptimalPowerFlowMode.REDISPATCHING))
+
+    # After
+    result = opf.run(network, opf.catalog.redispatching())
+
+Unlike ``run_ac``, :func:`run` uses the global settings when it is given none.
