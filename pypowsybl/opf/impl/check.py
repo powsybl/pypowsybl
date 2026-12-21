@@ -22,7 +22,7 @@ class Check:
     exception raised by the function goes through unchanged. The problem passed to the function is the one the run
     works on.
 
-    The checks are deep copied with the problem at each run.
+    A run copies the problem but shares its checks.
 
     Attributes:
         title: Name of the condition checked, shown at the start of the error message.
@@ -43,7 +43,7 @@ class NetworkCheckError(Exception):
 
     Attributes:
         detail: Message of the check, without its title.
-        check: The check that failed, equal (``==``) to the one put in the problem. ``None`` until the run sets it.
+        check: The check that failed. ``None`` until the run sets it.
     """
 
     def __init__(self, detail: str, check: Optional[Check] = None) -> None:

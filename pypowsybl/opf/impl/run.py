@@ -23,7 +23,8 @@ def run(network: Network,
         settings: Optional[Settings] = None) -> OpfResult:
     """Run an optimal power flow on the provided network.
 
-    The run works on copies of the problem and the parameters, taken when it starts. Settings are immutable.
+    The run works on copies of the problem and the parameters, taken when it starts. The copy of the problem shares
+    its checks with the problem passed. Settings are immutable.
     The checks of the problem run before the solve, on the network and the copy of the problem. The first one that
     fails stops the run and leaves the network unchanged.
 
@@ -40,7 +41,9 @@ def run(network: Network,
         NetworkCheckError: if a check fails, with the check attached. Any other exception raised by a check goes
             through unchanged.
     """
-    problem = copy.deepcopy(problem)
+    # The checks are shared, not copied: a check is behavior, and the error of a failing check must carry the
+    # very object the caller put in the problem.
+    problem = copy.deepcopy(problem, {id(check): check for check in problem.checks})
     parameters = copy.deepcopy(parameters) if parameters is not None else SolveParameters()
     settings = settings if settings is not None else get_settings()
     if problem.limits.default_voltage_bounds is None:
