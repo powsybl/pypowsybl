@@ -38,6 +38,8 @@ def run(network: Network,
         The result of the run.
 
     Raises:
+        ValueError: if the problem has a control, a limit or a network model that is not supported, if the solver
+            rejects one of the engine options, or if the network has neither an AC bus nor a DC node.
         NetworkCheckError: if a check fails, with the check attached. Any other exception raised by a check goes
             through unchanged.
     """

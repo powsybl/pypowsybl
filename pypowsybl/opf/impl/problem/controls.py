@@ -29,8 +29,6 @@ class Penalized:
       voltage source converters);
     - DC voltage: voltage source converters in ``V_DC`` control mode;
     - reactive power: voltage source converters without ``voltage_regulator_on``.
-
-    Voltage source converters carry a control only when connected on their AC side.
     """
     linear: float = 0.0
     quadratic: float = 0.0

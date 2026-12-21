@@ -15,17 +15,6 @@ if TYPE_CHECKING:
     from pypowsybl.opf.impl.problem.problem import OpfProblem
 
 
-def network_is_not_empty(network: Network, problem: 'OpfProblem') -> None:
-    """The network has at least one AC bus or one DC node. The solver aborts the whole process on a network
-    without variables.
-
-    Raises:
-        NetworkCheckError: If the network has neither an AC bus nor a DC node.
-    """
-    if network.get_buses().empty and network.get_dc_nodes().empty:
-        raise NetworkCheckError('the network has no AC bus and no DC node')
-
-
 def dc_lines_are_connected(network: Network, problem: 'OpfProblem') -> None:
     """Every DC line is connected to a DC node on both sides.
 
@@ -35,6 +24,19 @@ def dc_lines_are_connected(network: Network, problem: 'OpfProblem') -> None:
     if network.get_dc_nodes().empty:
         return
     check_no_dangling_dc_lines(network.get_dc_lines())
+
+
+def converters_are_connected_on_the_ac_side(network: Network, problem: 'OpfProblem') -> None:
+    """Every voltage source converter is connected to a bus on its AC side. The model cannot solve a converter
+    disconnected on its AC side yet.
+
+    Raises:
+        NetworkCheckError: If a voltage source converter is disconnected on its AC side.
+    """
+    converters = network.get_voltage_source_converters(attributes=['bus1_id'])
+    disconnected = sorted(converters.index[converters['bus1_id'].fillna('') == ''])
+    if disconnected:
+        raise NetworkCheckError(f"voltage source converters disconnected on their AC side: {disconnected}")
 
 
 def dc_components_have_one_nominal_voltage(network: Network, problem: 'OpfProblem') -> None:
@@ -77,15 +79,16 @@ def dc_components_have_a_v_dc_converter(network: Network, problem: 'OpfProblem')
         network.get_voltage_source_converters(), get_dc_nodes_with_component(dc_nodes, network.get_dc_buses()))
 
 
-NON_EMPTY_NETWORK = Check('Non-empty network', network_is_not_empty)
 DC_LINES_CONNECTED = Check('DC lines connected on both sides', dc_lines_are_connected)
+CONVERTERS_CONNECTED_ON_AC_SIDE = Check('Converters connected on their AC side',
+                                        converters_are_connected_on_the_ac_side)
 ONE_DC_NOMINAL_VOLTAGE = Check('One nominal voltage per DC component', dc_components_have_one_nominal_voltage)
 DC_COMPONENTS_GROUNDED = Check('A connected ground per DC component', dc_components_are_grounded)
 V_DC_CONVERTER_PER_DC_COMPONENT = Check('A V_DC converter per DC component', dc_components_have_a_v_dc_converter)
 
 DEFAULT_CHECKS: tuple[Check, ...] = (
-    NON_EMPTY_NETWORK,
     DC_LINES_CONNECTED,
+    CONVERTERS_CONNECTED_ON_AC_SIDE,
     ONE_DC_NOMINAL_VOLTAGE,
     DC_COMPONENTS_GROUNDED,
     V_DC_CONVERTER_PER_DC_COMPONENT,

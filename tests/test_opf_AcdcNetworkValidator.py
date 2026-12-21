@@ -1,5 +1,6 @@
 import platform
 
+import pandas as pd
 import pytest
 import pypowsybl as pp
 from pypowsybl.opf import catalog
@@ -286,9 +287,6 @@ def test_validation_accepts_an_isolated_dc_component_with_no_converter_at_all():
     network.create_dc_grounds(id="dg_orphan", r=0.0, dc_node_id="dn_orphan2")
 
     assert run_loadflow(network).converged
-
-import pandas as pd
-import pytest
 
 
 def test_check_no_dangling_dc_lines_rejects_line_missing_one_side():

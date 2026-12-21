@@ -17,7 +17,7 @@ from pypowsybl.opf.impl.target import Quantity
 class ConverterSetpointConstraints(Constraints):
     """Equalities that hold voltage source converters at their setpoints, for the quantities of ``fixed``.
 
-    Each converter connected on its AC side is held at the setpoints its IIDM mode uses:
+    Each converter is held at the setpoints its IIDM mode uses:
 
     - ``ACTIVE_POWER``: ``target_p`` of converters in ``P_PCC`` control mode;
     - ``DC_VOLTAGE``: ``target_v_dc`` of converters in ``V_DC`` control mode;

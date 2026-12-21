@@ -307,6 +307,16 @@ def test_solver_option_that_cannot_be_set_is_rejected_with_its_name_and_value():
         pp.opf.run(pp.network.create_ieee14(), catalog.loadflow(), parameters)
 
 
+@pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, OpfProblem()),
+                                     pytest.param(pp.opf.run_ac, marks=pytest.mark.filterwarnings(
+                                         'ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning'))],
+                         ids=['run-without-checks', 'run_ac'])
+def test_an_empty_network_is_rejected(run_opf):
+    """The solver would abort the process on a model without variables."""
+    with pytest.raises(ValueError, match='no AC bus and no DC node'):
+        run_opf(pp.network.create_empty())
+
+
 # Network tables written back by the OPF.
 WRITTEN_BACK_TABLES = ['buses', 'generators', 'lines', '2_windings_transformers', 'vsc_converter_stations',
                        'voltage_source_converters', 'dc_nodes', 'dc_lines']

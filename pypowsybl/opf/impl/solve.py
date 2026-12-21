@@ -34,8 +34,15 @@ def is_converged(status: poi.TerminationStatusCode) -> bool:
 
 def solve(network: Network, translation: Translation, settings: Settings) -> SolveOutcome:
     """Build the optimization model of a translated problem, solve it, and write the solution back to the
-    network as the write back rule says."""
+    network as the write back rule says.
+
+    Raises:
+        ValueError: if the network has neither an AC bus nor a DC node.
+    """
     with NetworkCache(network) as network_cache:
+        # The solver aborts the whole process on a model without variables, so this guard cannot be removed.
+        if network_cache.buses.empty and network_cache.dc_nodes.empty:
+            raise ValueError('The network has no AC bus and no DC node: there is nothing to solve')
         model_parameters = translation.model_parameters
         opf_model = OpfModel.build(network_cache, model_parameters, translation.variable_bounds,
                                    translation.constraints, translation.cost_function)

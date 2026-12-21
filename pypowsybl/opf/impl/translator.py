@@ -155,8 +155,8 @@ class ProblemCostFunction(CostFunction):
       in ``P_PCC`` control mode;
     - voltage: connected generators, batteries and VSC converter stations with ``voltage_regulator_on``, and voltage
       source converters with ``voltage_regulator_on``, on the bus of their AC side;
-    - DC voltage: voltage source converters in ``V_DC`` control mode, connected on their AC side;
-    - reactive power: voltage source converters without ``voltage_regulator_on``, connected on their AC side.
+    - DC voltage: voltage source converters in ``V_DC`` control mode;
+    - reactive power: voltage source converters without ``voltage_regulator_on``.
 
     A ``Variable`` or ``Fixed`` control, or a control missing from the problem, adds nothing.
     """

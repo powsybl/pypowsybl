@@ -127,6 +127,7 @@ def test_custom_problem_shares_the_dc_losses_between_converters_with_an_open_ban
     assert converters.loc['convA', 'p_ac'] == pytest.approx(converters.loc['convC', 'p_ac'],
                                                             abs=SYMMETRY_TOLERANCE_MW)
     assert converters['p_ac'].sum() == pytest.approx(dc_line_losses_mw, abs=BALANCE_TOLERANCE_MW)
+    # The OPF writes the solved DC voltage of each converter back to target_v_dc.
     assert converters['target_v_dc'].tolist() == pytest.approx([400.0] * 3, abs=V_DC_TOLERANCE_KV)
 
 

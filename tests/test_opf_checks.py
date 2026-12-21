@@ -13,7 +13,8 @@ import pytest
 import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import OpfProblem, Quantity, Target, Variable, catalog
-from pypowsybl.opf.checks import NON_EMPTY_NETWORK, V_DC_CONVERTER_PER_DC_COMPONENT, Check, NetworkCheckError
+from pypowsybl.opf.checks import (CONVERTERS_CONNECTED_ON_AC_SIDE, V_DC_CONVERTER_PER_DC_COMPONENT, Check,
+                                  NetworkCheckError)
 
 if platform.system() == 'Darwin' and platform.machine() == 'x86_64':
     pytest.skip("No version compatible with x86_64 macOS.", allow_module_level=True)
@@ -89,12 +90,12 @@ def test_a_failing_check_stops_the_run_before_the_solve():
     pd.testing.assert_frame_equal(network.get_buses(), buses_before)
 
 
-@pytest.mark.parametrize('run_opf', [lambda n: pp.opf.run(n, catalog.loadflow()),
-                                     pytest.param(pp.opf.run_ac, marks=pytest.mark.filterwarnings(
-                                         'ignore:run_ac and OptimalPowerFlow are deprecated:DeprecationWarning'))],
-                         ids=['run', 'run_ac'])
-def test_an_empty_network_is_rejected(run_opf):
-    with pytest.raises(NetworkCheckError, match=NON_EMPTY_NETWORK.title) as error:
-        run_opf(pp.network.create_empty())
 
-    assert error.value.check == NON_EMPTY_NETWORK
+def test_predefined_problem_rejects_a_converter_disconnected_on_its_ac_side():
+    network = pp.network.create_ac_dc_bipolar_network()
+    network.update_voltage_source_converters(id='conv23', connected1=False)
+
+    with pytest.raises(NetworkCheckError, match=f"{CONVERTERS_CONNECTED_ON_AC_SIDE.title}: .*conv23") as error:
+        pp.opf.run(network, catalog.loadflow())
+
+    assert error.value.check == CONVERTERS_CONNECTED_ON_AC_SIDE

@@ -125,37 +125,32 @@ For instance, to let the active power of generators move freely in the load flow
 Setpoints of voltage source converters
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A voltage source converter has one setpoint on its DC side and one on its AC side, chosen by its IIDM mode. Each
+A voltage source converter has two setpoints, chosen by its IIDM mode: ``control_mode`` selects the active power at
+the point of common coupling or the DC voltage, ``voltage_regulator_on`` the AC voltage or the reactive power. Each
 setpoint has its own quantity:
 
 .. list-table::
    :header-rows: 1
 
-   * - Side
-     - IIDM mode
+   * - IIDM mode
      - Setpoint
      - Target
-   * - DC
-     - ``control_mode == 'P_PCC'``
+   * - ``control_mode == 'P_PCC'``
      - ``target_p``
      - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.ACTIVE_POWER)``
-   * - DC
-     - ``control_mode == 'V_DC'``
+   * - ``control_mode == 'V_DC'``
      - ``target_v_dc``
      - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.DC_VOLTAGE)``
-   * - AC
-     - ``voltage_regulator_on``
+   * - ``voltage_regulator_on``
      - ``target_v_ac``
      - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.VOLTAGE)``
-   * - AC
-     - ``voltage_regulator_on`` false
+   * - ``voltage_regulator_on`` false
      - ``target_q``
      - ``Target(ElementType.VOLTAGE_SOURCE_CONVERTER, Quantity.REACTIVE_POWER)``
 
 The treatment says how a setpoint is held; the IIDM mode of the converter says which one. A control applies only to
 the converters whose mode uses its setpoint, and has no effect on the others: ``Fixed`` on ``ACTIVE_POWER`` holds the
-converters in ``P_PCC`` mode and leaves those in ``V_DC`` mode free. Only converters connected on their AC side carry a
-control.
+converters in ``P_PCC`` mode and leaves those in ``V_DC`` mode free.
 
 The predefined problems hold the four setpoints with ``Fixed``.
 
