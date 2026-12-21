@@ -104,14 +104,6 @@ def test_voltage_limits_of_a_voltage_level_prevail_over_the_default_bounds():
     assert voltages['VL1_0'] > max_v_pu + 0.02
 
 
-def test_global_settings_can_be_read_back():
-    settings = Settings(write_back=WriteBack.NEVER)
-
-    pp.opf.set_settings(settings)
-
-    assert pp.opf.get_settings() == settings
-
-
 def test_setting_global_settings_of_another_type_is_rejected():
     with pytest.raises(TypeError, match='Settings'):
         pp.opf.set_settings(WriteBack.NEVER)

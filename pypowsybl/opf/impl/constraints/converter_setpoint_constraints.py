@@ -17,12 +17,7 @@ from pypowsybl.opf.impl.target import Quantity
 class ConverterSetpointConstraints(Constraints):
     """Equalities that hold voltage source converters at their setpoints, for the quantities of ``fixed``.
 
-    Each converter is held at the setpoints its IIDM mode uses:
-
-    - ``ACTIVE_POWER``: ``target_p`` of converters in ``P_PCC`` control mode;
-    - ``DC_VOLTAGE``: ``target_v_dc`` of converters in ``V_DC`` control mode;
-    - ``VOLTAGE``: ``target_v_ac`` of converters with ``voltage_regulator_on``, on the bus of their AC side;
-    - ``REACTIVE_POWER``: ``target_q`` of converters without ``voltage_regulator_on``.
+    Each converter is held at the setpoints its IIDM mode uses (see ``Fixed`` for the setpoint of each quantity).
     """
 
     def __init__(self, fixed: frozenset[Quantity]) -> None:

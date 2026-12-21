@@ -21,7 +21,6 @@ import pypowsybl as pp
 from pypowsybl.network import ElementType, Network
 from pypowsybl.opf import CostFunction, Fixed, OpfProblem, Quantity, Target, Variable, catalog
 from pypowsybl.opf.checks import V_DC_CONVERTER_PER_DC_COMPONENT, Check, NetworkCheckError
-from pypowsybl.opf.impl.acdc_network_validator import get_dc_nodes_with_component
 from pypowsybl.opf.impl.model.network_cache import NetworkCache
 from pypowsybl.opf.impl.model.variable_context import VariableContext
 
@@ -74,8 +73,8 @@ def dc_components_have_an_open_power_band(network: Network, problem: OpfProblem)
     """
     if isinstance(problem.controls.get(CONV_P), Fixed):
         raise NetworkCheckError('the active power of the converters is Fixed')
-    dc_nodes_with_component = get_dc_nodes_with_component(network.get_dc_nodes(), network.get_dc_buses())
-    node_to_component = dc_nodes_with_component['dc_component'].dropna().to_dict()
+    dc_bus_components = network.get_dc_buses()['dc_component']
+    node_to_component = network.get_dc_nodes()['dc_bus_id'].map(dc_bus_components).dropna().to_dict()
     components_with_a_converter = set()
     components_with_an_open_band = set()
     for converter in network.get_voltage_source_converters(attributes=['dc_node1_id', 'min_p', 'max_p']).itertuples():

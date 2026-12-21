@@ -149,14 +149,7 @@ class ProblemCostFunction(CostFunction):
     """Objective of a problem: the penalties of its controls, plus its cost function if any.
 
     A ``Penalized(linear, quadratic)`` control adds ``linear * delta + quadratic * delta**2`` for each element that
-    carries the control (see ``Penalized`` for ``delta``):
-
-    - active power: connected generators and batteries, rectifier VSC converter stations, voltage source converters
-      in ``P_PCC`` control mode;
-    - voltage: connected generators, batteries and VSC converter stations with ``voltage_regulator_on``, and voltage
-      source converters with ``voltage_regulator_on``, on the bus of their AC side;
-    - DC voltage: voltage source converters in ``V_DC`` control mode;
-    - reactive power: voltage source converters without ``voltage_regulator_on``.
+    carries the control (see ``Penalized`` for ``delta`` and for the elements that carry each control).
 
     A ``Variable`` or ``Fixed`` control, or a control missing from the problem, adds nothing.
     """
