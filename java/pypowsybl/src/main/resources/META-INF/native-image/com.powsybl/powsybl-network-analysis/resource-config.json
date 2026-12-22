@@ -6,6 +6,8 @@
     {"pattern":"\\Qcom/powsybl/openloadflow/lf/reports.properties\\E"},
     {"pattern":"\\Qcom/powsybl/openloadflow/lf/reports_fr.properties\\E"},
     {"pattern":"\\Qcom/powsybl/na/network/reports.properties\\E"},
-    {"pattern":"\\Qcom/powsybl/na/network/reports_fr.properties\\E"}
+    {"pattern":"\\Qcom/powsybl/na/network/reports_fr.properties\\E"},
+    {"pattern":"\\Qcom/powsybl/openstateestimation/reports.properties\\E"},
+    {"pattern":"\\Qcom/powsybl/openstateestimation/reports_fr.properties\\E"}
   ]}
 }

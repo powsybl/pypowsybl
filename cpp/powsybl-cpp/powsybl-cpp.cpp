@@ -2130,6 +2130,127 @@ SeriesArray* getShortCircuitBusResults(const JavaHandle& shortCircuitAnalysisRes
     return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getShortCircuitAnalysisBusResults, shortCircuitAnalysisResult, withFortescueResult));
 }
 
+/*---------------------------------STATE ESTIMATION---------------------------*/
+
+void deleteStateEstimationParameters(state_estimation_parameters* ptr) {
+    pypowsybl::deleteCharPtrPtr(ptr->provider_parameters.provider_parameters_keys, ptr->provider_parameters.provider_parameters_keys_count);
+    pypowsybl::deleteCharPtrPtr(ptr->provider_parameters.provider_parameters_values, ptr->provider_parameters.provider_parameters_values_count);
+}
+
+StateEstimationParameters::StateEstimationParameters(state_estimation_parameters* src)
+{
+    voltage_init_mode = static_cast<StateEstimationVoltageInitMode>(src->voltage_init_mode);
+    zero_injection_mode = static_cast<ZeroInjectionMode>(src->zero_injection_mode);
+    bus_injection_policy = static_cast<BusInjectionPolicy>(src->bus_injection_policy);
+    duplicate_measurement_policy = static_cast<DuplicateMeasurementPolicy>(src->duplicate_measurement_policy);
+    unobservable_policy = static_cast<UnobservablePolicy>(src->unobservable_policy);
+    component_mode = static_cast<StateEstimationComponentMode>(src->component_mode);
+    relative_standard_deviation_floor = (double) src->relative_standard_deviation_floor;
+    residual_threshold = (double) src->residual_threshold;
+    write_results_to_network = (bool) src->write_results_to_network;
+
+    providerParametersFromCStruct(src->provider_parameters, provider_parameters_keys, provider_parameters_values);
+}
+
+std::shared_ptr<state_estimation_parameters> StateEstimationParameters::to_c_struct() const {
+    state_estimation_parameters* res = new state_estimation_parameters();
+    res->voltage_init_mode = static_cast<int>(voltage_init_mode);
+    res->zero_injection_mode = static_cast<int>(zero_injection_mode);
+    res->bus_injection_policy = static_cast<int>(bus_injection_policy);
+    res->duplicate_measurement_policy = static_cast<int>(duplicate_measurement_policy);
+    res->unobservable_policy = static_cast<int>(unobservable_policy);
+    res->component_mode = static_cast<int>(component_mode);
+    res->relative_standard_deviation_floor = relative_standard_deviation_floor;
+    res->residual_threshold = residual_threshold;
+    res->write_results_to_network = (unsigned char) write_results_to_network;
+
+    providerParametersToCStruct(res->provider_parameters, provider_parameters_keys, provider_parameters_values);
+
+    //Memory has been allocated here on C side, we need to clean it up on C side (not java side)
+    return std::shared_ptr<state_estimation_parameters>(res, [](state_estimation_parameters* ptr){
+        deleteStateEstimationParameters(ptr);
+        delete ptr;
+    });
+}
+
+void setDefaultStateEstimationProvider(const std::string& stateEstimationProvider) {
+    PowsyblCaller::get()->callJava<>(::setDefaultStateEstimationProvider, (char*) stateEstimationProvider.data());
+}
+
+std::string getDefaultStateEstimationProvider() {
+    return toString(PowsyblCaller::get()->callJava<char*>(::getDefaultStateEstimationProvider));
+}
+
+std::vector<std::string> getStateEstimationProviderNames() {
+    auto providersArrayPtr = PowsyblCaller::get()->callJava<array*>(::getStateEstimationProviderNames);
+    ToStringVector providers(providersArrayPtr);
+    return providers.get();
+}
+
+std::vector<std::string> getStateEstimationProviderParametersNames(const std::string& stateEstimationProvider) {
+    auto providerParametersArrayPtr = pypowsybl::PowsyblCaller::get()->callJava<array*>(::getStateEstimationProviderParametersNames, (char*) stateEstimationProvider.c_str());
+    ToStringVector providerParameters(providerParametersArrayPtr);
+    return providerParameters.get();
+}
+
+StateEstimationParameters* createStateEstimationParameters() {
+    state_estimation_parameters* parameters_ptr = PowsyblCaller::get()->callJava<state_estimation_parameters*>(::createStateEstimationParameters);
+    auto parameters = std::shared_ptr<state_estimation_parameters>(parameters_ptr, [](state_estimation_parameters* ptr){
+        PowsyblCaller::get()->callJava(::freeStateEstimationParameters, ptr);
+    });
+    return new StateEstimationParameters(parameters.get());
+}
+
+JavaHandle runStateEstimation(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode) {
+    auto c_parameters = parameters.to_c_struct();
+    return PowsyblCaller::get()->callJava<JavaHandle>(::runStateEstimation, network, c_parameters.get(), (char *) provider.data(), (reportNode == nullptr) ? nullptr : *reportNode);
+}
+
+std::string getStateEstimationResultStatus(const JavaHandle& stateEstimationResult) {
+    return toString(PowsyblCaller::get()->callJava<char*>(::getStateEstimationResultStatus, stateEstimationResult));
+}
+
+SeriesArray* getStateEstimationComponentResults(const JavaHandle& stateEstimationResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationComponentResults, stateEstimationResult));
+}
+
+SeriesArray* getStateEstimationBusResults(const JavaHandle& stateEstimationResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationBusResults, stateEstimationResult));
+}
+
+SeriesArray* getStateEstimationMeasurementResults(const JavaHandle& stateEstimationResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationMeasurementResults, stateEstimationResult));
+}
+
+SeriesArray* getStateEstimationQuantityAccuracies(const JavaHandle& stateEstimationResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationQuantityAccuracies, stateEstimationResult));
+}
+
+JavaHandle runObservabilityAnalysis(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode) {
+    auto c_parameters = parameters.to_c_struct();
+    return PowsyblCaller::get()->callJava<JavaHandle>(::runObservabilityAnalysis, network, c_parameters.get(), (char *) provider.data(), (reportNode == nullptr) ? nullptr : *reportNode);
+}
+
+std::string getObservabilityResultStatus(const JavaHandle& observabilityResult) {
+    return toString(PowsyblCaller::get()->callJava<char*>(::getObservabilityResultStatus, observabilityResult));
+}
+
+std::string getObservabilityResultStatusText(const JavaHandle& observabilityResult) {
+    return toString(PowsyblCaller::get()->callJava<char*>(::getObservabilityResultStatusText, observabilityResult));
+}
+
+SeriesArray* getObservabilityIslands(const JavaHandle& observabilityResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getObservabilityIslands, observabilityResult));
+}
+
+SeriesArray* getObservabilityElements(const JavaHandle& observabilityResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getObservabilityElements, observabilityResult));
+}
+
+SeriesArray* getObservabilityRedundancies(const JavaHandle& observabilityResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getObservabilityRedundancies, observabilityResult));
+}
+
 JavaHandle createVoltageInitializerParams() {
     return pypowsybl::PowsyblCaller::get()->callJava<JavaHandle>(::createVoltageInitializerParams);
 }
