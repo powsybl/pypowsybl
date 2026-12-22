@@ -13,6 +13,7 @@ import static com.powsybl.python.dynamic.DynamicSimulationParametersCUtils.*;
 import static com.powsybl.python.network.NetworkCFunctions.createDataframe;
 
 import java.io.IOException;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -79,6 +80,18 @@ public final class DynamicSimulationCFunctions {
     public static ObjectHandle createDynamicModelMapping(IsolateThread thread,
             ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, () -> ObjectHandles.getGlobal().create(new PythonDynamicModelsSupplier()));
+    }
+
+    @CEntryPoint(name = "addDynamicModelsFromFile")
+    public static void addDynamicModelsFromFile(IsolateThread thread, ObjectHandle dynamicMappingHandle,
+            CCharPointer dynamicModelsFile, ExceptionHandlerPointer exceptionHandlerPtr) {
+        doCatch(exceptionHandlerPtr, new Runnable() {
+            @Override
+            public void run() {
+                PythonDynamicModelsSupplier dynamicModelsSupplier = ObjectHandles.getGlobal().get(dynamicMappingHandle);
+                dynamicModelsSupplier.addDynamicModelsFromFile(Paths.get(CTypeUtil.toString(dynamicModelsFile)));
+            }
+        });
     }
 
     @CEntryPoint(name = "createTimeseriesMapping")

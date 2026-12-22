@@ -1238,6 +1238,7 @@ public final class NetworkCFunctions {
         cParameters.setActivePowerUnit(CTypeUtil.toCharPtr(parameters.getSvgParameters().getActivePowerUnit()));
         cParameters.setReactivePowerUnit(CTypeUtil.toCharPtr(parameters.getSvgParameters().getReactivePowerUnit()));
         cParameters.setCurrentUnit(CTypeUtil.toCharPtr(parameters.getSvgParameters().getCurrentUnit()));
+        cParameters.setThreeWindingsTransformerFeederInfoMode(parameters.getLayoutParameters().getThreeWindingsTransformerFeederInfoMode().ordinal());
     }
 
     public static SldParametersPointer convertToSldParametersPointer(SldParameters parameters) {
@@ -1351,6 +1352,8 @@ public final class NetworkCFunctions {
                 .setActivePowerUnit(CTypeUtil.toString(sldParametersPtr.getActivePowerUnit()))
                 .setReactivePowerUnit(CTypeUtil.toString(sldParametersPtr.getReactivePowerUnit()))
                 .setCurrentUnit(CTypeUtil.toString(sldParametersPtr.getCurrentUnit()));
+        sldParameters.getLayoutParameters()
+                .setThreeWindingsTransformerFeederInfoMode(com.powsybl.sld.layout.LayoutParameters.ThreeWindingsTransformerFeederInfoMode.values()[sldParametersPtr.getThreeWindingsTransformerFeederInfoMode()]);
         boolean displayCurrentInfo = sldParametersPtr.isDisplayCurrentFeederInfo();
         sldParameters.setLabelProviderFactory((n, s, layoutParameters, svgParameters) -> {
             com.powsybl.sld.svg.DefaultLabelProvider provider = new com.powsybl.sld.svg.DefaultLabelProvider(n, s, layoutParameters, svgParameters);

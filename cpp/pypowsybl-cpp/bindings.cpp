@@ -77,7 +77,7 @@ void deleteDataframe(dataframe* df) {
 std::shared_ptr<dataframe> createDataframe(py::list columnsValues, const std::vector<std::string>& columnsNames, const std::vector<int>& columnsTypes, const std::vector<bool>& isIndex) {
     int columnsNumber = columnsNames.size();
     std::shared_ptr<dataframe> dataframe(new ::dataframe(), ::deleteDataframe);
-    series* columns = new series[columnsNumber];
+    series* columns = new series[columnsNumber]();
     for (int indice = 0 ; indice < columnsNumber ; indice ++ ) {
         series* column = columns + indice;
         py::str name = (py::str) columnsNames[indice];
@@ -211,6 +211,8 @@ void dynamicSimulationBindings(py::module_& m) {
         py::arg("dynamic_model"), py::arg("network"), py::arg("dynamic_mapping"), py::arg("event_mapping"), py::arg("timeseries_mapping"), py::arg("parameters"), py::arg("report_node"));
 
     //model mapping
+    m.def("add_dynamic_models_from_file", &pypowsybl::addDynamicModelsFromFile,
+          py::arg("dynamic_mapping_handle"), py::arg("dynamic_models_file"));
     m.def("add_all_dynamic_mappings", ::addDynamicMappingsBind, py::arg("dynamic_mapping_handle"), py::arg("category_name"), py::arg("dataframes"));
     m.def("get_dynamic_mappings_meta_data", &pypowsybl::getDynamicMappingsMetaData, py::arg("category_name"));
     m.def("get_categories", &pypowsybl::getCategories);
@@ -663,6 +665,11 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("run_loadflow_validation", &pypowsybl::runLoadFlowValidation, "Run a load flow validation", py::arg("network"),
           py::arg("validation_type"), py::arg("validation_parameters"));
 
+    py::enum_<pypowsybl::ThreeWindingsTransformerFeederInfoMode>(m, "ThreeWindingsTransformerFeederInfoMode")
+        .value("ONLY_INSIDE_VOLTAGE_LEVEL", pypowsybl::ThreeWindingsTransformerFeederInfoMode::ONLY_INSIDE_VOLTAGE_LEVEL)
+        .value("ONLY_OUTSIDE_VOLTAGE_LEVEL", pypowsybl::ThreeWindingsTransformerFeederInfoMode::ONLY_OUTSIDE_VOLTAGE_LEVEL)
+        .value("FULL_3WT", pypowsybl::ThreeWindingsTransformerFeederInfoMode::FULL_3WT);
+
     py::class_<pypowsybl::SldParameters>(m, "SldParameters")
         .def(py::init(&pypowsybl::createSldParameters))
         .def_readwrite("use_name", &pypowsybl::SldParameters::use_name)
@@ -675,7 +682,8 @@ PYBIND11_MODULE(_pypowsybl, m) {
         .def_readwrite("display_current_feeder_info", &pypowsybl::SldParameters::display_current_feeder_info)
         .def_readwrite("active_power_unit", &pypowsybl::SldParameters::active_power_unit)
         .def_readwrite("reactive_power_unit", &pypowsybl::SldParameters::reactive_power_unit)
-        .def_readwrite("current_unit", &pypowsybl::SldParameters::current_unit);
+        .def_readwrite("current_unit", &pypowsybl::SldParameters::current_unit)
+        .def_readwrite("three_windings_transformer_feeder_info_mode", &pypowsybl::SldParameters::three_windings_transformer_feeder_info_mode);
 
     py::enum_<pypowsybl::NadLayoutType>(m, "NadLayoutType")
             .value("FORCE_LAYOUT", pypowsybl::NadLayoutType::FORCE_LAYOUT)
@@ -1068,9 +1076,18 @@ PYBIND11_MODULE(_pypowsybl, m) {
                         return seriesAsNumpyArray<int>(s);
                     case 3:
                         return seriesAsNumpyArray<bool>(s);
+                    case 4: // dictionary-encoded strings: the codes
+                        return seriesAsNumpyArray<int>(s);
                     default:
                         throw pypowsybl::PyPowsyblError("Series type not supported: " + std::to_string(s.type));
                 }
+            })
+            .def_property_readonly("dictionary", [](const series& s) -> py::object {
+                // distinct values of a dictionary-encoded string series (data holds the codes), None otherwise
+                if (s.type == 4) {
+                    return py::cast(pypowsybl::toVector<std::string>((array *) & s.dictionary));
+                }
+                return py::none();
             })
             .def_property_readonly("mask", [](const series& s) {
                 // optional string series already carry None in their data, no mask needed on python side
@@ -1445,7 +1462,7 @@ PYBIND11_MODULE(_pypowsybl, m) {
 
     m.def("create_rao", &pypowsybl::createRao, "Create rao context");
     m.def("run_rao", &pypowsybl::runRaoWithParameters, py::call_guard<py::gil_scoped_release>(), "Run a rao from buffered inputs",
-        py::arg("network"), py::arg("crac"), py::arg("rao_context"), py::arg("parameters"), py::arg("rao_provider"));
+        py::arg("network"), py::arg("crac"), py::arg("rao_context"), py::arg("parameters"));
     m.def("load_crac_source_with_parameters", ::loadCracSourceWithParameters, py::call_guard<py::gil_scoped_release>(), "Load crac source",
                         py::arg("network"), py::arg("crac_source"), py::arg("filename"), py::arg("parameters_source"));
     m.def("load_glsk_source", ::loadGlskSource, py::call_guard<py::gil_scoped_release>(), "Set glsk source", py::arg("glsk_source"));
@@ -1471,8 +1488,8 @@ PYBIND11_MODULE(_pypowsybl, m) {
     m.def("get_cost_results_for_timestamp", &pypowsybl::getCostResultsForTimestamp, "Get rao cost results for a timestamp", py::arg("crac"), py::arg("rao_result"), py::arg("timestamp"));
     m.def("get_virtual_cost_names", &pypowsybl::getVirtualCostNames, "Get virtual cost names", py::arg("rao_result"));
     m.def("get_virtual_cost_results", &pypowsybl::getVirtualCostsResults, "Get rao virtual cost results", py::arg("crac"), py::arg("rao_result"), py::arg("virtual_cost_name"));
-    m.def("run_voltage_monitoring", &pypowsybl::runVoltageMonitoring, py::call_guard<py::gil_scoped_release>(), "Run voltage monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("load_flow_parameters"), py::arg("provider"));
-    m.def("run_angle_monitoring", &pypowsybl::runAngleMonitoring, py::call_guard<py::gil_scoped_release>(), "Run angle monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("load_flow_parameters"), py::arg("provider"));
+    m.def("run_voltage_monitoring", &pypowsybl::runVoltageMonitoring, py::call_guard<py::gil_scoped_release>(), "Run voltage monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("rao_parameters"), py::arg("provider"));
+    m.def("run_angle_monitoring", &pypowsybl::runAngleMonitoring, py::call_guard<py::gil_scoped_release>(), "Run angle monitoring", py::arg("network"), py::arg("result_handle"), py::arg("crac_handle"), py::arg("context_handle"), py::arg("rao_parameters"), py::arg("provider"));
     m.def("run_marmot", &pypowsybl::runMarmot, py::call_guard<py::gil_scoped_release>(), "Run marmot", py::arg("timestamps"), py::arg("networks"), py::arg("cracs"), py::arg("parameters"), py::arg("constraints"));
     m.def("load_time_coupled_constraints", ::loadTimeCoupledConstraintsSource, py::call_guard<py::gil_scoped_release>(), "Load time coupled constraints", py::arg("constraints_source"));
 

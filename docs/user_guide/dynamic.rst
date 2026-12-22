@@ -15,6 +15,7 @@ Start by importing the module:
 Providers
 ---------
 For now we only support the Dynawo simulator integration, provided by the `Dynawo <https://dynawo.github.io>`_ project.
+The specific documentation about the dynamic simulation with Dynawo can be found in the `powsybl-dynawo documentation <https://powsybl.readthedocs.io/projects/powsybl-dynawo/en/latest/dynamic_simulation/>`_.
 
 
 Prerequisites
@@ -55,6 +56,12 @@ You will see a lot of arguments called parameterSetId. Dynawo simulator use a lo
 Pypowsybl will find the path to this file in the powsybl config.yml in dynawo-simulation-default-parameters.parametersFile value or in `Parameters`.
 
 The parameterSetId argument must match an id in this file (generally called models.par).
+
+Dynamic models
+--------------
+The powsybl-dynawo documentation provides the list of `all dynamic models <https://powsybl.readthedocs.io/projects/powsybl-dynawo/en/latest/dynamic_simulation/dynamic-models-description.html>`_ and their `configurations <https://powsybl.readthedocs.io/projects/powsybl-dynawo/en/latest/dynamic_simulation/dynamic-models-configuration.html>`_.
+Dynamic models can be loaded from JSON or directly with `add_dynamic_model` methods.
+When both mapping are used together the priority is given to python one if both process map the same equipment.
 
 Simple example
 --------------

@@ -14,6 +14,8 @@ import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.CoreConstants;
 import ch.qos.logback.core.encoder.Encoder;
 import com.powsybl.python.commons.CTypeUtil;
+import org.graalvm.nativeimage.UnmanagedMemory;
+import org.graalvm.nativeimage.c.type.CCharPointer;
 
 /**
  * Custom appender for python logging
@@ -34,7 +36,14 @@ public class CustomAppender extends AppenderBase<ILoggingEvent> {
             message = message + CoreConstants.LINE_SEPARATOR + ThrowableProxyUtil.asString(throwable);
         }
 
-        logMessage.invoke(PyLoggingUtil.logbackLevelToPythonLevel(e.getLevel()), e.getTimeStamp(), CTypeUtil.toCharPtr(e.getLoggerName()), CTypeUtil.toCharPtr(message));
+        CCharPointer namePtr = CTypeUtil.toCharPtr(e.getLoggerName());
+        CCharPointer messagePtr = CTypeUtil.toCharPtr(message);
+        try {
+            logMessage.invoke(PyLoggingUtil.logbackLevelToPythonLevel(e.getLevel()), e.getTimeStamp(), namePtr, messagePtr);
+        } finally {
+            UnmanagedMemory.free(namePtr);
+            UnmanagedMemory.free(messagePtr);
+        }
     }
 
     public Encoder<ILoggingEvent> getEncoder() {

@@ -2,6 +2,7 @@
   "resources":{
     "includes":[
       {"pattern":"\\Qcom/powsybl/openrao/raoapi/reports.properties\\E"},
-      {"pattern":"\\Qcom/powsybl/openrao/searchtreerao/reports.properties\\E"}
+      {"pattern":"\\Qcom/powsybl/openrao/searchtreerao/reports.properties\\E"},
+      {"pattern":"\\Qcom/powsybl/openrao/raoimpl/reports.properties\\E"}
     ]}
 }

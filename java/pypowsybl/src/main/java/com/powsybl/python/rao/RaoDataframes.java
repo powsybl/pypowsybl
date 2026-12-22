@@ -1,13 +1,24 @@
 package com.powsybl.python.rao;
 
-import com.powsybl.action.*;
+import com.powsybl.action.BoundaryLineAction;
+import com.powsybl.action.GeneratorAction;
+import com.powsybl.action.LoadAction;
+import com.powsybl.action.PhaseTapChangerTapPositionAction;
+import com.powsybl.action.ShuntCompensatorPositionAction;
+import com.powsybl.action.SwitchAction;
+import com.powsybl.action.TerminalsConnectionAction;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.dataframe.DataframeMapper;
 import com.powsybl.dataframe.DataframeMapperBuilder;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
-import com.powsybl.openrao.data.crac.api.*;
+import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.openrao.data.crac.api.Identifiable;
+import com.powsybl.openrao.data.crac.api.Instant;
+import com.powsybl.openrao.data.crac.api.RaUsageLimits;
+import com.powsybl.openrao.data.crac.api.RemedialAction;
+import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.AngleCnec;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
@@ -15,19 +26,30 @@ import com.powsybl.openrao.data.crac.api.cnec.VoltageCnec;
 import com.powsybl.openrao.data.crac.api.networkaction.NetworkAction;
 import com.powsybl.openrao.data.crac.api.networkaction.SwitchPair;
 import com.powsybl.openrao.data.crac.api.range.RangeType;
-import com.powsybl.openrao.data.crac.api.rangeaction.*;
-import com.powsybl.openrao.data.crac.api.threshold.Threshold;
+import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.StandardRangeAction;
+import com.powsybl.openrao.data.crac.api.rangeaction.VariationDirection;
 import com.powsybl.openrao.data.crac.api.usagerule.OnConstraint;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
 import com.powsybl.openrao.data.crac.api.usagerule.UsageRule;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
-import com.powsybl.openrao.data.raoresult.api.TimeCoupledRaoResult;
+import com.powsybl.openrao.raoimpl.result.extension.TimeCoupledCostResult;
 import org.apache.commons.lang3.tuple.Triple;
 import org.apache.commons.math3.util.Pair;
 
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -53,7 +75,7 @@ public final class RaoDataframes {
     private static final DataframeMapper<Crac, RaoResult> PST_RANGE_ACTION_RESULT_MAPPER = createPstRangeActionResultMapper();
     private static final DataframeMapper<Crac, RaoResult> RANGE_ACTION_RESULT_MAPPER = createRangeActionResultMapper();
     private static final DataframeMapper<Crac, RaoResult> COST_RESULT_MAPPER = createCostResultMapper();
-    private static final DataframeMapper<Crac, TimeCoupledRaoResult> GLOBAL_COST_RESULT_MAPPER = createGlobalCostResultMapper();
+    private static final DataframeMapper<Crac, RaoResult> GLOBAL_COST_RESULT_MAPPER = createGlobalCostResultMapper();
 
     public static DataframeMapper<Crac, RaoResult> flowCnecMapper() {
         return FLOW_CNEC_RESULT_MAPPER;
@@ -87,25 +109,38 @@ public final class RaoDataframes {
         return COST_RESULT_MAPPER;
     }
 
-    public static DataframeMapper<Crac, TimeCoupledRaoResult> globalCostResultMapper() {
+    public static DataframeMapper<Crac, RaoResult> globalCostResultMapper() {
         return GLOBAL_COST_RESULT_MAPPER;
     }
 
-    public record FlowCnecResult(String cnecId, Instant instant, String contingency, TwoSides side, double flow, double margin, double relativeMargin, double commercialFlow, double loopFlow, double ptdfZonalSum) { }
+    public record FlowCnecResult(String cnecId, Instant instant, String contingency, TwoSides side, double flow,
+                                 double margin, double relativeMargin, double commercialFlow, double loopFlow,
+                                 double ptdfZonalSum) {
+    }
 
-    public record AngleCnecResult(String cnecId, Instant instant, String contingency, double angle, double margin) { }
+    public record AngleCnecResult(String cnecId, Instant instant, String contingency, double angle, double margin) {
+    }
 
-    public record VoltageCnecResult(String cnecId, Instant instant, String contingency, TwoSides side, double minVoltage, double maxVoltage, double margin) { }
+    public record VoltageCnecResult(String cnecId, Instant instant, String contingency, TwoSides side,
+                                    double minVoltage, double maxVoltage, double margin) {
+    }
 
-    public record ActivatedRemedialActionResult(String remedialActionId, Instant instant, String contingency) { }
+    public record ActivatedRemedialActionResult(String remedialActionId, Instant instant, String contingency) {
+    }
 
-    public record ActivatedPstRangeActionResult(String remedialActionId, Instant instant, String contingency, int optimizedTap) { }
+    public record ActivatedPstRangeActionResult(String remedialActionId, Instant instant, String contingency,
+                                                int optimizedTap) {
+    }
 
-    public record ActivatedRangeActionResult(String remedialActionId, Instant instant, String contingency, double optimizedSetPoint) { }
+    public record ActivatedRangeActionResult(String remedialActionId, Instant instant, String contingency,
+                                             double optimizedSetPoint) {
+    }
 
-    public record CostResult(Instant instant, double functionalCost, double virtualCost, double cost) { }
+    public record CostResult(Instant instant, double functionalCost, double virtualCost, double cost) {
+    }
 
-    public record VirtualCostResult(Instant instant, Map<String, Double> virtualCosts) { }
+    public record VirtualCostResult(Instant instant, Map<String, Double> virtualCosts) {
+    }
 
     private static List<FlowCnecResult> getFlowCnecResult(Crac crac, RaoResult raoResult) {
         List<FlowCnecResult> results = new ArrayList<>();
@@ -269,32 +304,41 @@ public final class RaoDataframes {
         return results;
     }
 
-    private static List<CostResult> getGlobalCostResults(Crac crac, TimeCoupledRaoResult raoResult) {
+    private static List<CostResult> getGlobalCostResults(Crac crac, RaoResult raoResult) {
         List<CostResult> results = new ArrayList<>();
+        com.powsybl.openrao.data.raoresult.api.extension.CostResult costResult = raoResult.getExtension(
+            com.powsybl.openrao.data.raoresult.api.extension.CostResult.class);
+        if (costResult == null) {
+            return results;
+        }
         results.add(new CostResult(null,
-                raoResult.getGlobalFunctionalCost(null),
-                raoResult.getGlobalVirtualCost(null),
-                raoResult.getGlobalCost(null)));
+            costResult.getFunctionalCost(null),
+            costResult.getVirtualCost(null),
+            costResult.getCost(null)));
         for (var instant : crac.getSortedInstants()) {
             results.add(new CostResult(instant,
-                    raoResult.getGlobalFunctionalCost(instant),
-                    raoResult.getGlobalVirtualCost(instant),
-                    raoResult.getGlobalCost(instant)));
+                costResult.getFunctionalCost(instant),
+                costResult.getVirtualCost(instant),
+                costResult.getCost(instant)));
         }
         return results;
     }
 
-    private static List<CostResult> getCostResults(Crac crac, TimeCoupledRaoResult raoResult, OffsetDateTime timestamp) {
+    private static List<CostResult> getCostResults(Crac crac, RaoResult raoResult, OffsetDateTime timestamp) {
         List<CostResult> results = new ArrayList<>();
+        TimeCoupledCostResult timeCoupledCostResult = raoResult.getExtension(TimeCoupledCostResult.class);
+        if (timeCoupledCostResult == null) {
+            return results;
+        }
         results.add(new CostResult(null,
-                raoResult.getFunctionalCost(null, timestamp),
-                raoResult.getVirtualCost(null, timestamp),
-                raoResult.getCost(null, timestamp)));
+            timeCoupledCostResult.getFunctionalCost(null, timestamp),
+            timeCoupledCostResult.getVirtualCost(null, timestamp),
+            timeCoupledCostResult.getCost(null, timestamp)));
         for (var instant : crac.getSortedInstants()) {
             results.add(new CostResult(instant,
-                    raoResult.getFunctionalCost(instant, timestamp),
-                    raoResult.getVirtualCost(instant, timestamp),
-                    raoResult.getCost(instant, timestamp)));
+                timeCoupledCostResult.getFunctionalCost(instant, timestamp),
+                timeCoupledCostResult.getVirtualCost(instant, timestamp),
+                timeCoupledCostResult.getCost(instant, timestamp)));
         }
         return results;
     }
@@ -418,24 +462,24 @@ public final class RaoDataframes {
             .build();
     }
 
-    private static DataframeMapper<Crac, TimeCoupledRaoResult> createGlobalCostResultMapper() {
-        return new DataframeMapperBuilder<Crac, CostResult, TimeCoupledRaoResult>()
-                .itemsProvider(RaoDataframes::getGlobalCostResults)
-                .stringsIndex(OPTIMIZED_INSTANT, c -> c.instant() != null ? c.instant().getId() : INITIAL_INSTANT)
-                .doubles("global_functional_cost", CostResult::functionalCost)
-                .doubles("global_virtual_cost", CostResult::virtualCost)
-                .doubles("global_cost", CostResult::cost)
-                .build();
+    private static DataframeMapper<Crac, RaoResult> createGlobalCostResultMapper() {
+        return new DataframeMapperBuilder<Crac, CostResult, RaoResult>()
+            .itemsProvider(RaoDataframes::getGlobalCostResults)
+            .stringsIndex(OPTIMIZED_INSTANT, c -> c.instant() != null ? c.instant().getId() : INITIAL_INSTANT)
+            .doubles("global_functional_cost", CostResult::functionalCost)
+            .doubles("global_virtual_cost", CostResult::virtualCost)
+            .doubles("global_cost", CostResult::cost)
+            .build();
     }
 
-    public static DataframeMapper<Crac, TimeCoupledRaoResult> createCostResultMapper(OffsetDateTime timestamp) {
-        return new DataframeMapperBuilder<Crac, CostResult, TimeCoupledRaoResult>()
-                .itemsProvider((crac, raoResult) -> RaoDataframes.getCostResults(crac, raoResult, timestamp))
-                .stringsIndex(OPTIMIZED_INSTANT, c -> c.instant() != null ? c.instant().getId() : INITIAL_INSTANT)
-                .doubles("functional_cost", CostResult::functionalCost)
-                .doubles("virtual_cost", CostResult::virtualCost)
-                .doubles("cost", CostResult::cost)
-                .build();
+    public static DataframeMapper<Crac, RaoResult> createCostResultMapper(OffsetDateTime timestamp) {
+        return new DataframeMapperBuilder<Crac, CostResult, RaoResult>()
+            .itemsProvider((crac, raoResult) -> RaoDataframes.getCostResults(crac, raoResult, timestamp))
+            .stringsIndex(OPTIMIZED_INSTANT, c -> c.instant() != null ? c.instant().getId() : INITIAL_INSTANT)
+            .doubles("functional_cost", CostResult::functionalCost)
+            .doubles("virtual_cost", CostResult::virtualCost)
+            .doubles("cost", CostResult::cost)
+            .build();
     }
 
     public static DataframeMapper<Crac, RaoResult> createVirtualCostResultMapper(String virtualCostName) {
@@ -499,16 +543,13 @@ public final class RaoDataframes {
             .build();
     }
 
-    /**
-     * TODO check NetworkElement vs NetworkElements ?
-     */
     public static DataframeMapper<Crac, Void> cracFlowCnecs() {
         return new DataframeMapperBuilder<Crac, FlowCnec, Void>()
             .itemsProvider(crac ->
                 crac.getFlowCnecs().stream().toList())
             .stringsIndex("id", FlowCnec::getId)
             .strings("name", FlowCnec::getName)
-            .strings("network_element_id", cnec -> cnec.getNetworkElement().getId())
+            .strings("network_element_id", FlowCnec::getNetworkElementId)
             .strings("operator", FlowCnec::getOperator)
             .strings("border", FlowCnec::getBorder)
             .strings("instant", cnec -> Optional.of(cnec.getState().getInstant()).map(Instant::getId).orElse(""))
@@ -516,6 +557,14 @@ public final class RaoDataframes {
             .booleans("optimized", FlowCnec::isOptimized)
             .booleans("monitored", FlowCnec::isMonitored)
             .doubles("reliability_margin", FlowCnec::getReliabilityMargin)
+            .optionalDoubles("lower_bound_1_a", f -> f.getLowerBound(TwoSides.ONE, Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound_1_a", f -> f.getUpperBound(TwoSides.ONE, Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("lower_bound_2_a", f -> f.getLowerBound(TwoSides.ONE, Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound_2_a", f -> f.getUpperBound(TwoSides.ONE, Unit.AMPERE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("lower_bound_1_mw", f -> f.getLowerBound(TwoSides.TWO, Unit.MEGAWATT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound_1_mw", f -> f.getUpperBound(TwoSides.TWO, Unit.MEGAWATT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("lower_bound_2_mw", f -> f.getLowerBound(TwoSides.TWO, Unit.MEGAWATT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound_2_mw", f -> f.getUpperBound(TwoSides.TWO, Unit.MEGAWATT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
             .build();
     }
 
@@ -525,8 +574,8 @@ public final class RaoDataframes {
                 crac.getAngleCnecs().stream().toList())
             .stringsIndex("id", AngleCnec::getId)
             .strings("name", AngleCnec::getName)
-            .strings("exporting_network_element_id", cnec -> cnec.getExportingNetworkElement().getId())
-            .strings("importing_network_element_id", cnec -> cnec.getImportingNetworkElement().getId())
+            .strings("exporting_network_element_id", AngleCnec::getExportingNetworkElementId)
+            .strings("importing_network_element_id", AngleCnec::getImportingNetworkElementId)
             .strings("operator", AngleCnec::getOperator)
             .strings("border", AngleCnec::getBorder)
             .strings("instant", cnec -> Optional.of(cnec.getState().getInstant()).map(Instant::getId).orElse(""))
@@ -534,6 +583,8 @@ public final class RaoDataframes {
             .booleans("optimized", AngleCnec::isOptimized)
             .booleans("monitored", AngleCnec::isMonitored)
             .doubles("reliability_margin", AngleCnec::getReliabilityMargin)
+            .optionalDoubles("lower_bound", a -> a.getLowerBound(Unit.DEGREE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound", a -> a.getUpperBound(Unit.DEGREE).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
             .build();
     }
 
@@ -543,7 +594,7 @@ public final class RaoDataframes {
                 crac.getVoltageCnecs().stream().toList())
             .stringsIndex("id", VoltageCnec::getId)
             .strings("name", VoltageCnec::getName)
-            .strings("network_element_id", cnec -> cnec.getNetworkElement().getId())
+            .strings("network_element_id", VoltageCnec::getNetworkElementId)
             .strings("operator", VoltageCnec::getOperator)
             .strings("border", VoltageCnec::getBorder)
             .strings("instant", cnec -> Optional.of(cnec.getState().getInstant()).map(Instant::getId).orElse(""))
@@ -551,32 +602,45 @@ public final class RaoDataframes {
             .booleans("optimized", VoltageCnec::isOptimized)
             .booleans("monitored", VoltageCnec::isMonitored)
             .doubles("reliability_margin", VoltageCnec::getReliabilityMargin)
+            .optionalDoubles("lower_bound", v -> v.getLowerBound(Unit.KILOVOLT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
+            .optionalDoubles("upper_bound", v -> v.getUpperBound(Unit.KILOVOLT).map(OptionalDouble::of).orElse(OptionalDouble.empty()))
             .build();
     }
 
     public static DataframeMapper<Crac, Void> cracThresholds() {
-        return new DataframeMapperBuilder<Crac, Triple<String, Threshold, String>, Void>()
+        return new DataframeMapperBuilder<Crac, Threshold, Void>()
             .itemsProvider(RaoDataframes::gatherThresholds)
-            .stringsIndex("id", Triple::getLeft)
-            .optionalDoubles("min", t -> t.getMiddle().min().map(OptionalDouble::of).orElseGet(OptionalDouble::empty))
-            .optionalDoubles("max", t -> t.getMiddle().max().map(OptionalDouble::of).orElseGet(OptionalDouble::empty))
-            .strings("unit", t -> t.getMiddle().getUnit().name())
-            .strings("side", Triple::getRight)
+            .stringsIndex("id", Threshold::cnecId)
+            .optionalDoubles("min", t -> t.min().map(OptionalDouble::of).orElseGet(OptionalDouble::empty))
+            .optionalDoubles("max", t -> t.max().map(OptionalDouble::of).orElseGet(OptionalDouble::empty))
+            .strings("unit", Threshold::unit)
+            .strings("side", Threshold::side)
             .build();
     }
 
-    public static List<Triple<String, Threshold, String>> gatherThresholds(Crac crac) {
-        List<Triple<String, Threshold, String>> thresholds = new ArrayList<>();
-        crac.getFlowCnecs().forEach(
-            cnec -> cnec.getThresholds().forEach(
-                threshold -> thresholds.add(Triple.of(cnec.getId(), threshold, threshold.getSide().name()))));
-        crac.getAngleCnecs().forEach(
-            cnec -> cnec.getThresholds().forEach(
-                threshold -> thresholds.add(Triple.of(cnec.getId(), threshold, ""))));
-        crac.getVoltageCnecs().forEach(
-            cnec -> cnec.getThresholds().forEach(
-                threshold -> thresholds.add(Triple.of(cnec.getId(), threshold, ""))));
+    public static List<Threshold> gatherThresholds(Crac crac) {
+        List<Threshold> thresholds = new ArrayList<>();
+        for (FlowCnec flowCnec : crac.getFlowCnecs()) {
+            for (TwoSides side : flowCnec.getMonitoredSides()) {
+                for (Unit unit : new Unit[]{Unit.MEGAWATT, Unit.AMPERE}) {
+                    Optional<Double> minThreshold = flowCnec.getLowerBound(side, unit);
+                    Optional<Double> maxThreshold = flowCnec.getUpperBound(side, unit);
+                    if (minThreshold.isPresent() || maxThreshold.isPresent()) {
+                        thresholds.add(new Threshold(flowCnec.getId(), minThreshold, maxThreshold, unit.name(), side.name()));
+                    }
+                }
+            }
+        }
+        for (AngleCnec angleCnec : crac.getAngleCnecs()) {
+            thresholds.add(new Threshold(angleCnec.getId(), angleCnec.getLowerBound(Unit.DEGREE), angleCnec.getUpperBound(Unit.DEGREE), Unit.DEGREE.name(), ""));
+        }
+        for (VoltageCnec voltageCnec : crac.getVoltageCnecs()) {
+            thresholds.add(new Threshold(voltageCnec.getId(), voltageCnec.getLowerBound(Unit.KILOVOLT), voltageCnec.getUpperBound(Unit.KILOVOLT), Unit.KILOVOLT.name(), ""));
+        }
         return thresholds;
+    }
+
+    public record Threshold(String cnecId, Optional<Double> min, Optional<Double> max, String unit, String side) {
     }
 
     public static DataframeMapper<Crac, Void> cracPstRangeActions(Function<Crac, List<PstRangeAction>> actionsSupplier) {
@@ -585,7 +649,7 @@ public final class RaoDataframes {
             .stringsIndex("id", PstRangeAction::getId)
             .strings("name", PstRangeAction::getName)
             .strings("operator", PstRangeAction::getOperator)
-            .strings("network_element_id", a -> a.getNetworkElements().stream().toList().getFirst().getId())
+            .strings("network_element_id", PstRangeAction::getNetworkElementId)
             .strings("group_id", a -> a.getGroupId().orElse(""))
             .optionalInts("speed", a -> a.getSpeed().map(OptionalInt::of).orElse(OptionalInt.empty()))
             .strings("activation_cost", a -> a.getActivationCost().map(Object::toString).orElse(""))
@@ -601,7 +665,7 @@ public final class RaoDataframes {
             .stringsIndex("id", HvdcRangeAction::getId)
             .strings("name", HvdcRangeAction::getName)
             .strings("operator", HvdcRangeAction::getOperator)
-            .strings("network_element_id", a -> a.getNetworkElements().stream().toList().getFirst().getId())
+            .strings("network_element_id", HvdcRangeAction::getNetworkElementId)
             .strings("group_id", a -> a.getGroupId().orElse(""))
             .optionalInts("speed", a -> a.getSpeed().map(OptionalInt::of).orElse(OptionalInt.empty()))
             .strings("activation_cost", a -> a.getActivationCost().map(Object::toString).orElse(""))
@@ -627,16 +691,16 @@ public final class RaoDataframes {
     }
 
     public static DataframeMapper<Crac, Void> cracInjectionRaElements() {
-        return new DataframeMapperBuilder<Crac, Triple<InjectionRangeAction, NetworkElement, Double>, Void>()
+        return new DataframeMapperBuilder<Crac, Triple<InjectionRangeAction, String, Double>, Void>()
             .itemsProvider(crac ->
                 crac.getInjectionRangeActions().stream()
                     .flatMap(e ->
-                        e.getInjectionDistributionKeys().entrySet().stream()
+                        e.getInjectionDistributionKeysIds().entrySet().stream()
                             .map(v -> Triple.of(e, v.getKey(), v.getValue()))
                     )
                     .toList())
             .stringsIndex("id", e -> e.getLeft().getId())
-            .strings("network_element_id", e -> e.getMiddle().getId())
+            .strings("network_element_id", Triple::getMiddle)
             .doubles("distribution_key", Triple::getRight)
             .build();
     }
@@ -657,7 +721,8 @@ public final class RaoDataframes {
             .build();
     }
 
-    private record CounterTradeConnectedArea(String raId, String areaId, Double min, Double max, RangeType rangeType) { }
+    private record CounterTradeConnectedArea(String raId, String areaId, Double min, Double max, RangeType rangeType) {
+    }
 
     private static List<CounterTradeConnectedArea> flattenConnectedAreas(Crac crac) {
         List<CounterTradeConnectedArea> list = new ArrayList<>();
@@ -688,7 +753,8 @@ public final class RaoDataframes {
             .build();
     }
 
-    private record Range(String raId, double min, double max, RangeType rangeType) { }
+    private record Range(String raId, double min, double max, RangeType rangeType) {
+    }
 
     private static List<Range> flattenRanges(Crac crac) {
         List<Range> ranges = new ArrayList<>();
@@ -731,8 +797,8 @@ public final class RaoDataframes {
     public static DataframeMapper<Crac, Void> cracTerminalConnectionActions() {
         return new DataframeMapperBuilder<Crac, Pair<NetworkAction, TerminalsConnectionAction>, Void>()
             .itemsProvider(crac -> crac.getNetworkActions().stream().flatMap(a -> a.getElementaryActions().stream()
-                    .filter(TerminalsConnectionAction.class::isInstance)
-                    .map(elementary -> Pair.create(a, (TerminalsConnectionAction) elementary))).toList())
+                .filter(TerminalsConnectionAction.class::isInstance)
+                .map(elementary -> Pair.create(a, (TerminalsConnectionAction) elementary))).toList())
             .stringsIndex("id", pair -> pair.getFirst().getId())
             .strings("network_element_id", pair -> pair.getSecond().getElementId())
             .strings("action_type", pair -> pair.getSecond().isOpen() ? "open" : "close")
@@ -811,8 +877,8 @@ public final class RaoDataframes {
                 .filter(SwitchPair.class::isInstance)
                 .map(elementary -> Pair.create(a, (SwitchPair) elementary))).toList())
             .stringsIndex("id", pair -> pair.getFirst().getId())
-            .strings("open", pair -> pair.getSecond().getSwitchToOpen().getId())
-            .strings("close", pair -> pair.getSecond().getSwitchToClose().getId())
+            .strings("open", pair -> pair.getSecond().getSwitchToOpenId())
+            .strings("close", pair -> pair.getSecond().getSwitchToCloseId())
             .build();
     }
 

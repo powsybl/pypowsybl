@@ -4,11 +4,16 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 # SPDX-License-Identifier: MPL-2.0
 #
+from os import PathLike
 from typing import List, Optional, Union
 from numpy.typing import ArrayLike
 from pandas import DataFrame
 from pypowsybl import _pypowsybl as _pp
-from pypowsybl.utils import create_data_frame_from_series_array, _get_c_dataframes  # pylint: disable=protected-access
+from pypowsybl.utils import (
+    _get_c_dataframes,
+    create_data_frame_from_series_array,
+    path_to_str,
+)  # pylint: disable=protected-access
 
 
 class ModelMapping:
@@ -18,6 +23,16 @@ class ModelMapping:
 
     def __init__(self) -> None:
         self._handle = _pp.create_dynamic_model_mapping()
+
+    def add_dynamic_models_from_file(self, dynamic_models_file: Union[str, PathLike]) -> None:
+        """
+        Add dynamic models from a Dynawo JSON file.
+        The file is loaded when the simulation is run; setting another file replaces the previous one.
+
+        Args:
+            dynamic_models_file: path to a Dynawo dynamic models JSON file.
+        """
+        _pp.add_dynamic_models_from_file(self._handle, path_to_str(dynamic_models_file))
 
     def get_categories_names(self) -> List[str]:
         """
@@ -78,7 +93,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -108,8 +123,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -139,8 +153,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -170,8 +183,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -201,8 +213,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -232,8 +243,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -242,7 +252,7 @@ class ModelMapping:
 
                 model_mapping.add_base_generator(static_id='GEN',
                                                  parameter_set_id='gen',
-                                                 model_name='GeneratorFictitious')
+                                                 model_name='GeneratorAlphaBeta')
         """
         self._add_all_dynamic_mappings('SimplifiedGenerator', [df], **kwargs)
 
@@ -263,8 +273,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -294,8 +303,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -325,8 +333,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -356,8 +363,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -387,8 +393,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -418,8 +423,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -449,8 +453,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -480,8 +483,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -511,8 +513,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -542,8 +543,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -573,8 +573,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -604,8 +603,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -635,8 +633,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -666,8 +663,7 @@ class ModelMapping:
 
             - **static_id**: id of the network element to map
             - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-
-            - **model_name**: name of the model used for the mapping (if none the default model will be used)
+            - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -700,7 +696,7 @@ class ModelMapping:
                 - **controlled_branch**: id of the branch controlled by the automation system
                 - **i_measurement**: id of the branch used for the current intensity measurement
                 - **i_measurement_side**: measured side of the i_measurement branch (ONE or TWO)
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -738,7 +734,7 @@ class ModelMapping:
                 - **i_measurement_1_side**: measured side of the i_measurement_1 branch (ONE or TWO)
                 - **i_measurement_2**: id of the second branch used for the current intensity measurement
                 - **i_measurement_2_side**: measured side of the i_measurement_2 branch (ONE or TWO)
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -774,7 +770,7 @@ class ModelMapping:
                 - **dynamic_model_id**: id of the under voltage automation system
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
                 - **generator**: id of the generator controlled by the automation system
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -806,7 +802,7 @@ class ModelMapping:
                 - **dynamic_model_id**: id of the phase shifter I automation system
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
                 - **transformer**: id of the transformer controlled by the automation system
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -838,7 +834,7 @@ class ModelMapping:
                 - **dynamic_model_id**: id of the phase shifter P automation system
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
                 - **transformer**: id of the transformer controlled by the automation system
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -870,7 +866,7 @@ class ModelMapping:
                 - **dynamic_model_id**: id of the phase shifter blocking I automation system
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
                 - **phase_shifter_id**: id of the phase shifter I automation system controlled by the automation system
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -903,7 +899,7 @@ class ModelMapping:
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
                 - **static_id**: id of the load on which the tap changer is added
                 - **side**: transformer side of the tap changer (HIGH_VOLTAGE, LOW_VOLTAGE or NONE)
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
         Examples:
             Using keyword arguments:
@@ -937,7 +933,7 @@ class ModelMapping:
             
                 - **dynamic_model_id**: id of the tap changer blocking automation system
                 - **parameter_set_id**: id of the parameter for this model given in the dynawo configuration
-                - **model_name**: name of the model used for the mapping (if none the default model will be used)
+                - **model_name**: name of the model used for the mapping
 
             Valid attributes for the transformer dataframes are:
                 - **dynamic_model_id**: id of the tap changer blocking automation system

@@ -12,6 +12,7 @@ ModelMapping
    :toctree: api/
 
     ModelMapping
+    ModelMapping.add_dynamic_models_from_file
     ModelMapping.get_categories_names
     ModelMapping.get_categories_information
     ModelMapping.get_supported_models

@@ -310,6 +310,7 @@ typedef struct series_struct {
     int type;
     array data;
     int* mask;
+    array dictionary; // distinct values of a dictionary-encoded string series (data holds the codes), unused otherwise
 } series;
 
 /**
@@ -390,6 +391,7 @@ typedef struct sld_parameters_struct {
     char* active_power_unit;
     char* reactive_power_unit;
     char* current_unit;
+    int three_windings_transformer_feeder_info_mode;
 } sld_parameters;
 
 typedef struct nad_parameters_struct {
