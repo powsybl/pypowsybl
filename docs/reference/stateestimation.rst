@@ -24,13 +24,20 @@ You can run a state estimation and an observability analysis using the following
 Parameters
 ----------
 
-The execution of the state estimation can be customized using state estimation parameters.
+The state estimation and the observability analysis can be customized using parameters.
 
 .. autosummary::
    :nosignatures:
    :toctree: api/
 
     Parameters
+
+Some enum classes are used in parameters:
+
+.. autosummary::
+   :toctree: api/
+   :template: autosummary/class_without_members.rst
+
     VoltageInitMode
     ZeroInjectionMode
     BusInjectionPolicy
@@ -51,9 +58,9 @@ When the state estimation is completed, you can inspect its results:
     StateEstimationResult
     StateEstimationResult.status
     StateEstimationResult.component_results
+    StateEstimationResult.bus_results
     StateEstimationResult.measurement_results
     StateEstimationResult.quantity_accuracies
-    StateEstimationStatus
 
 The result of an observability analysis has its own class:
 
@@ -67,4 +74,12 @@ The result of an observability analysis has its own class:
     ObservabilityResult.islands
     ObservabilityResult.elements
     ObservabilityResult.redundancies
+
+Some enum classes are used in results:
+
+.. autosummary::
+   :toctree: api/
+   :template: autosummary/class_without_members.rst
+
+    StateEstimationStatus
     ObservabilityStatus

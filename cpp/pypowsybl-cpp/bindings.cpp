@@ -1401,17 +1401,17 @@ PYBIND11_MODULE(_pypowsybl, m) {
 
     py::enum_<pypowsybl::StateEstimationVoltageInitMode>(m, "StateEstimationVoltageInitMode", "The voltages that a state estimation starts from")
             .value("UNIFORM_VALUES", pypowsybl::StateEstimationVoltageInitMode::UNIFORM_VALUES, "a magnitude of 1 per unit and an angle of 0 at every bus")
-            .value("PREVIOUS_VALUES", pypowsybl::StateEstimationVoltageInitMode::PREVIOUS_VALUES, "the voltages that the network holds")
+            .value("PREVIOUS_VALUES", pypowsybl::StateEstimationVoltageInitMode::PREVIOUS_VALUES, "the voltages that are stored in the network")
             .value("DC_VALUES", pypowsybl::StateEstimationVoltageInitMode::DC_VALUES, "the angles of a DC load flow, with magnitudes of 1 per unit");
 
-    py::enum_<pypowsybl::ZeroInjectionMode>(m, "ZeroInjectionMode", "The handling of a bus without equipment that injects power")
-            .value("IGNORED", pypowsybl::ZeroInjectionMode::IGNORED, "the estimation does not use this information")
+    py::enum_<pypowsybl::ZeroInjectionMode>(m, "ZeroInjectionMode", "The handling of a bus without equipment that injects power. The injection of such a bus is zero")
+            .value("IGNORED", pypowsybl::ZeroInjectionMode::IGNORED, "the estimation does not use the zero injection of the bus")
             .value("HIGH_CONFIDENCE_MEASUREMENT", pypowsybl::ZeroInjectionMode::HIGH_CONFIDENCE_MEASUREMENT, "the estimation adds a measurement of value zero with a very small standard deviation")
             .value("EQUALITY_CONSTRAINT", pypowsybl::ZeroInjectionMode::EQUALITY_CONSTRAINT, "the estimation enforces an injection of exactly zero");
 
     py::enum_<pypowsybl::BusInjectionPolicy>(m, "BusInjectionPolicy", "The handling of a bus where some of the equipment that injects power has no power measurement")
-            .value("REQUIRE_ALL_METERED", pypowsybl::BusInjectionPolicy::REQUIRE_ALL_METERED, "the power measurements of a bus are used only when all this equipment has one")
-            .value("SUM_METERED", pypowsybl::BusInjectionPolicy::SUM_METERED, "the power measurements of a bus are summed, and equipment without a measurement counts as zero");
+            .value("REQUIRE_ALL_METERED", pypowsybl::BusInjectionPolicy::REQUIRE_ALL_METERED, "the power measurements of the equipment of a bus are used only when all the equipment that injects power at the bus has a power measurement")
+            .value("SUM_METERED", pypowsybl::BusInjectionPolicy::SUM_METERED, "the power measurements of the equipment of a bus are summed, and the power of equipment without a measurement is taken as zero");
 
     py::enum_<pypowsybl::DuplicateMeasurementPolicy>(m, "DuplicateMeasurementPolicy", "The handling of several measurements of the same quantity at the same place")
             .value("MERGE_INVERSE_VARIANCE", pypowsybl::DuplicateMeasurementPolicy::MERGE_INVERSE_VARIANCE, "the measurements are merged into one, weighted by the inverse of their variances")
@@ -1423,7 +1423,7 @@ PYBIND11_MODULE(_pypowsybl, m) {
             .value("SKIP_COMPONENT", pypowsybl::UnobservablePolicy::SKIP_COMPONENT, "the component is not estimated, and its status is UNOBSERVABLE")
             .value("ESTIMATE_OBSERVABLE_ISLANDS", pypowsybl::UnobservablePolicy::ESTIMATE_OBSERVABLE_ISLANDS, "each observable island of the component is estimated separately");
 
-    py::enum_<pypowsybl::StateEstimationComponentMode>(m, "StateEstimationComponentMode", "The synchronous components that a state estimation covers")
+    py::enum_<pypowsybl::StateEstimationComponentMode>(m, "StateEstimationComponentMode", "The synchronous components that are estimated")
             .value("MAIN_CONNECTED", pypowsybl::StateEstimationComponentMode::MAIN_CONNECTED, "every synchronous component of the main connected component")
             .value("ALL", pypowsybl::StateEstimationComponentMode::ALL, "every synchronous component of the network")
             .value("MAIN_SYNCHRONOUS", pypowsybl::StateEstimationComponentMode::MAIN_SYNCHRONOUS, "the main synchronous component only");
@@ -1450,6 +1450,7 @@ PYBIND11_MODULE(_pypowsybl, m) {
           py::arg("network"), py::arg("parameters"), py::arg("provider"), py::arg("report_node"));
     m.def("get_state_estimation_result_status", &pypowsybl::getStateEstimationResultStatus, "gets the status of a state estimation", py::arg("result"));
     m.def("get_state_estimation_component_results", &pypowsybl::getStateEstimationComponentResults, "gets the component results of a state estimation", py::arg("result"));
+    m.def("get_state_estimation_bus_results", &pypowsybl::getStateEstimationBusResults, "gets the bus results of a state estimation", py::arg("result"));
     m.def("get_state_estimation_measurement_results", &pypowsybl::getStateEstimationMeasurementResults, "gets the measurement results of a state estimation", py::arg("result"));
     m.def("get_state_estimation_quantity_accuracies", &pypowsybl::getStateEstimationQuantityAccuracies, "gets the accuracies of the quantities estimated by a state estimation", py::arg("result"));
     m.def("run_observability_analysis", &pypowsybl::runObservabilityAnalysis, "Run an observability analysis", py::call_guard<py::gil_scoped_release>(),

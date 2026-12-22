@@ -30,7 +30,7 @@ def get_default_provider() -> str:
 
 def get_provider_names() -> List[str]:
     """
-    Get list of supported provider names
+    Get list of supported provider names.
 
     Returns:
         the list of supported provider names
@@ -42,7 +42,8 @@ def get_provider_parameters_names(provider: str = '') -> List[str]:
     """
     Get list of parameters for the specified state estimation provider.
 
-    If not specified the provider will be the default one.
+    Args:
+        provider: the provider, if not specified the provider will be the default one.
 
     Returns:
         the list of provider's parameters

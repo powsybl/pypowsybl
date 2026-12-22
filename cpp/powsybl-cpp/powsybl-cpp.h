@@ -1182,6 +1182,7 @@ std::vector<std::string> getStateEstimationProviderParametersNames(const std::st
 JavaHandle runStateEstimation(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode);
 std::string getStateEstimationResultStatus(const JavaHandle& stateEstimationResult);
 SeriesArray* getStateEstimationComponentResults(const JavaHandle& stateEstimationResult);
+SeriesArray* getStateEstimationBusResults(const JavaHandle& stateEstimationResult);
 SeriesArray* getStateEstimationMeasurementResults(const JavaHandle& stateEstimationResult);
 SeriesArray* getStateEstimationQuantityAccuracies(const JavaHandle& stateEstimationResult);
 JavaHandle runObservabilityAnalysis(const JavaHandle& network, const StateEstimationParameters& parameters, const std::string& provider, JavaHandle* reportNode);

@@ -14,6 +14,7 @@ import com.powsybl.stateestimation.ObservabilityResult.ElementObservability;
 import com.powsybl.stateestimation.ObservabilityResult.ObservableIsland;
 import com.powsybl.stateestimation.ObservabilityResult.QuantityRedundancy;
 import com.powsybl.stateestimation.StateEstimationResult;
+import com.powsybl.stateestimation.StateEstimationResult.BusResult;
 import com.powsybl.stateestimation.StateEstimationResult.ComponentResult;
 import com.powsybl.stateestimation.StateEstimationResult.MeasurementResult;
 import com.powsybl.stateestimation.StateEstimationResult.QuantityAccuracy;
@@ -29,6 +30,7 @@ import java.util.List;
 public final class StateEstimationDataframes {
 
     private static final DataframeMapper<StateEstimationResult, Void> COMPONENT_RESULTS_MAPPER = createComponentResultsMapper();
+    private static final DataframeMapper<StateEstimationResult, Void> BUS_RESULTS_MAPPER = createBusResultsMapper();
     private static final DataframeMapper<StateEstimationResult, Void> MEASUREMENT_RESULTS_MAPPER = createMeasurementResultsMapper();
     private static final DataframeMapper<StateEstimationResult, Void> QUANTITY_ACCURACIES_MAPPER = createQuantityAccuraciesMapper();
     private static final DataframeMapper<ObservabilityResult, Void> ISLANDS_MAPPER = createIslandsMapper();
@@ -38,7 +40,7 @@ public final class StateEstimationDataframes {
     private StateEstimationDataframes() {
     }
 
-    /** {@code ComponentResult} holds no component number, so {@code num} is its position in the list of component results. */
+    /** {@code ComponentResult} has no component number, so {@code num} is its position in the list of component results. */
     record NumberedComponentResult(int num, ComponentResult result) {
     }
 
@@ -50,6 +52,10 @@ public final class StateEstimationDataframes {
 
     public static DataframeMapper<StateEstimationResult, Void> componentResultsMapper() {
         return COMPONENT_RESULTS_MAPPER;
+    }
+
+    public static DataframeMapper<StateEstimationResult, Void> busResultsMapper() {
+        return BUS_RESULTS_MAPPER;
     }
 
     public static DataframeMapper<StateEstimationResult, Void> measurementResultsMapper() {
@@ -89,6 +95,18 @@ public final class StateEstimationDataframes {
                 .ints("iteration_count", row -> row.result().getIterationCount())
                 .strings("reference_bus_ids", row -> String.join(",", row.result().getReferenceBusIds()))
                 .doubles("objective_function_value", row -> row.result().getObjectiveFunctionValue())
+                .build();
+    }
+
+    private static DataframeMapper<StateEstimationResult, Void> createBusResultsMapper() {
+        return new DataframeMapperBuilder<StateEstimationResult, BusResult, Void>()
+                .itemsProvider(StateEstimationResult::getBusResults)
+                .stringsIndex("bus_id", BusResult::getBusId)
+                .strings("voltage_level_id", BusResult::getVoltageLevelId)
+                .doubles("v_mag", BusResult::getV)
+                .doubles("v_angle", BusResult::getAngle)
+                .doubles("p", BusResult::getP)
+                .doubles("q", BusResult::getQ)
                 .build();
     }
 
@@ -153,12 +171,12 @@ public final class StateEstimationDataframes {
                 .stringsIndex("element_id", ElementRedundancy::elementId)
                 .stringsIndex("quantity", row -> row.redundancy().getQuantity().name())
                 .stringsIndex("side", row -> row.redundancy().getSide().map(Enum::name).orElse(""))
-                .strings("redundancy", row -> redundancyName(row.redundancy()))
+                .strings("redundancy", row -> getRedundancyName(row.redundancy()))
                 .build();
     }
 
     /** {@code REDUNDANT} or {@code CRITICAL}, or {@code UNKNOWN} when the analysis did not compute the redundancy. */
-    private static String redundancyName(QuantityRedundancy redundancy) {
+    private static String getRedundancyName(QuantityRedundancy redundancy) {
         return redundancy.isRedundant().map(redundant -> redundant ? "REDUNDANT" : "CRITICAL").orElse("UNKNOWN");
     }
 }

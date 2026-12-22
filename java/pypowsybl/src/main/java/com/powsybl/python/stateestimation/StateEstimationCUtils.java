@@ -56,7 +56,7 @@ public final class StateEstimationCUtils {
                 parametersPointer.getProviderParameters().getProviderParametersValues(),
                 parametersPointer.getProviderParameters().getProviderParametersValuesCount());
         provider.loadSpecificParameters(specificParametersProperties).ifPresent(extension -> {
-            // the parameters read from the configuration can already hold the extension of the provider
+            // the parameters that are read from the configuration can already contain the extension of the provider
             Extension<StateEstimationParameters> configured = parameters.getExtension(extension.getClass());
             if (configured != null) {
                 provider.updateSpecificParameters(configured, specificParametersProperties);

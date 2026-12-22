@@ -19,6 +19,8 @@ import com.powsybl.iidm.network.extensions.MeasurementsAdder;
 import com.powsybl.loadflow.LoadFlow;
 import com.powsybl.python.network.Dataframes;
 import com.powsybl.stateestimation.ObservabilityResult;
+import com.powsybl.stateestimation.ObservabilityResultImpl;
+import com.powsybl.stateestimation.Quantity;
 import com.powsybl.stateestimation.StateEstimation;
 import com.powsybl.stateestimation.StateEstimationParameters;
 import com.powsybl.stateestimation.StateEstimationProvider;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,8 +67,8 @@ class StateEstimationTest {
 
     @Test
     void testProvider() {
-        assertEquals("OpenLoadFlow", StateEstimationCUtils.getStateEstimationProvider("").getName());
-        assertEquals("OpenLoadFlow", StateEstimationCUtils.getStateEstimationProvider("OpenLoadFlow").getName());
+        assertEquals("OpenStateEstimation", StateEstimationCUtils.getStateEstimationProvider("").getName());
+        assertEquals("OpenStateEstimation", StateEstimationCUtils.getStateEstimationProvider("OpenStateEstimation").getName());
         PowsyblException e = assertThrows(PowsyblException.class, () -> StateEstimationCUtils.getStateEstimationProvider("unknown"));
         assertEquals("No state estimation provider for name 'unknown'", e.getMessage());
     }
@@ -84,6 +87,12 @@ class StateEstimationTest {
         assertThat(componentResults.get(0).getInts()).containsExactly(0);
         assertThat(componentResults.get(1).getStrings()).containsExactly("ESTIMATED");
         assertThat(componentResults.get(4).getStrings()).containsExactly("VL1_0");
+
+        List<Series> busResults = Dataframes.createSeries(StateEstimationDataframes.busResultsMapper(), result);
+        assertThat(busResults)
+                .extracting(Series::getName)
+                .containsExactly("bus_id", "voltage_level_id", "v_mag", "v_angle", "p", "q");
+        assertThat(busResults.get(0).getStrings()).hasSize(14).contains("VL1_0");
 
         List<Series> measurementResults = Dataframes.createSeries(StateEstimationDataframes.measurementResultsMapper(), result);
         assertThat(measurementResults)
@@ -124,5 +133,21 @@ class StateEstimationTest {
                 .extracting(Series::getName)
                 .containsExactly("element_id", "quantity", "side", "redundancy");
         assertThat(redundancies.get(3).getStrings()).containsAnyOf("REDUNDANT", "CRITICAL").doesNotContainNull();
+    }
+
+    @Test
+    void testBorderIslandAndUnknownRedundancy() {
+        ObservabilityResult result = new ObservabilityResultImpl(ObservabilityResult.Status.COMPLETED, "",
+                List.of(new ObservabilityResultImpl.ObservableIslandImpl(1, ObservabilityResult.IslandStatus.BORDER, Set.of("VL1_0"))),
+                List.of(new ObservabilityResultImpl.ElementObservabilityImpl("L1-2-1", true, List.of(
+                        new ObservabilityResultImpl.QuantityRedundancyImpl(Quantity.ACTIVE_POWER, ThreeSides.ONE, null),
+                        new ObservabilityResultImpl.QuantityRedundancyImpl(Quantity.VOLTAGE, null, false)))));
+
+        List<Series> islands = Dataframes.createSeries(StateEstimationDataframes.islandsMapper(), result);
+        assertThat(islands.get(2).getStrings()).containsExactly("BORDER");
+
+        List<Series> redundancies = Dataframes.createSeries(StateEstimationDataframes.redundanciesMapper(), result);
+        assertThat(redundancies.get(2).getStrings()).containsExactly("ONE", "");
+        assertThat(redundancies.get(3).getStrings()).containsExactly("UNKNOWN", "CRITICAL");
     }
 }

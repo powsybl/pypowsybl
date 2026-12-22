@@ -8,6 +8,7 @@
 package com.powsybl.python.stateestimation;
 
 import com.powsybl.commons.parameters.Parameter;
+import com.powsybl.dataframe.DataframeMapper;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.python.commons.CTypeUtil;
 import com.powsybl.python.commons.CommonObjects;
@@ -179,37 +180,25 @@ public final class StateEstimationCFunctions {
     @CEntryPoint(name = "getStateEstimationComponentResults")
     public static ArrayPointer<SeriesPointer> getStateEstimationComponentResults(IsolateThread thread, ObjectHandle resultHandle,
                                                                                  PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
-        return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
-            @Override
-            public ArrayPointer<SeriesPointer> get() {
-                StateEstimationResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.componentResultsMapper(), result);
-            }
-        });
+        return createDataframe(resultHandle, StateEstimationDataframes.componentResultsMapper(), exceptionHandlerPtr);
+    }
+
+    @CEntryPoint(name = "getStateEstimationBusResults")
+    public static ArrayPointer<SeriesPointer> getStateEstimationBusResults(IsolateThread thread, ObjectHandle resultHandle,
+                                                                           PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
+        return createDataframe(resultHandle, StateEstimationDataframes.busResultsMapper(), exceptionHandlerPtr);
     }
 
     @CEntryPoint(name = "getStateEstimationMeasurementResults")
     public static ArrayPointer<SeriesPointer> getStateEstimationMeasurementResults(IsolateThread thread, ObjectHandle resultHandle,
                                                                                    PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
-        return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
-            @Override
-            public ArrayPointer<SeriesPointer> get() {
-                StateEstimationResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.measurementResultsMapper(), result);
-            }
-        });
+        return createDataframe(resultHandle, StateEstimationDataframes.measurementResultsMapper(), exceptionHandlerPtr);
     }
 
     @CEntryPoint(name = "getStateEstimationQuantityAccuracies")
     public static ArrayPointer<SeriesPointer> getStateEstimationQuantityAccuracies(IsolateThread thread, ObjectHandle resultHandle,
                                                                                    PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
-        return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
-            @Override
-            public ArrayPointer<SeriesPointer> get() {
-                StateEstimationResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.quantityAccuraciesMapper(), result);
-            }
-        });
+        return createDataframe(resultHandle, StateEstimationDataframes.quantityAccuraciesMapper(), exceptionHandlerPtr);
     }
 
     @CEntryPoint(name = "runObservabilityAnalysis")
@@ -258,35 +247,28 @@ public final class StateEstimationCFunctions {
     @CEntryPoint(name = "getObservabilityIslands")
     public static ArrayPointer<SeriesPointer> getObservabilityIslands(IsolateThread thread, ObjectHandle resultHandle,
                                                                       PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
-        return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
-            @Override
-            public ArrayPointer<SeriesPointer> get() {
-                ObservabilityResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.islandsMapper(), result);
-            }
-        });
+        return createDataframe(resultHandle, StateEstimationDataframes.islandsMapper(), exceptionHandlerPtr);
     }
 
     @CEntryPoint(name = "getObservabilityElements")
     public static ArrayPointer<SeriesPointer> getObservabilityElements(IsolateThread thread, ObjectHandle resultHandle,
                                                                        PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
-        return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
-            @Override
-            public ArrayPointer<SeriesPointer> get() {
-                ObservabilityResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.elementsMapper(), result);
-            }
-        });
+        return createDataframe(resultHandle, StateEstimationDataframes.elementsMapper(), exceptionHandlerPtr);
     }
 
     @CEntryPoint(name = "getObservabilityRedundancies")
     public static ArrayPointer<SeriesPointer> getObservabilityRedundancies(IsolateThread thread, ObjectHandle resultHandle,
                                                                            PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
+        return createDataframe(resultHandle, StateEstimationDataframes.redundanciesMapper(), exceptionHandlerPtr);
+    }
+
+    private static <T> ArrayPointer<SeriesPointer> createDataframe(ObjectHandle resultHandle, DataframeMapper<T, Void> mapper,
+                                                                    PyPowsyblApiHeader.ExceptionHandlerPointer exceptionHandlerPtr) {
         return doCatch(exceptionHandlerPtr, new PointerProvider<>() {
             @Override
             public ArrayPointer<SeriesPointer> get() {
-                ObservabilityResult result = ObjectHandles.getGlobal().get(resultHandle);
-                return Dataframes.createCDataframe(StateEstimationDataframes.redundanciesMapper(), result);
+                T result = ObjectHandles.getGlobal().get(resultHandle);
+                return Dataframes.createCDataframe(mapper, result);
             }
         });
     }

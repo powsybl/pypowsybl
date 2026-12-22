@@ -16,57 +16,43 @@ from pypowsybl._pypowsybl import (StateEstimationVoltageInitMode as VoltageInitM
 
 VoltageInitMode.__module__ = __name__
 VoltageInitMode.__name__ = 'VoltageInitMode'
+VoltageInitMode.__qualname__ = 'VoltageInitMode'
 ZeroInjectionMode.__module__ = __name__
 BusInjectionPolicy.__module__ = __name__
 DuplicateMeasurementPolicy.__module__ = __name__
 UnobservablePolicy.__module__ = __name__
 ComponentMode.__module__ = __name__
 ComponentMode.__name__ = 'ComponentMode'
+ComponentMode.__qualname__ = 'ComponentMode'
 
 
 class Parameters:  # pylint: disable=too-few-public-methods
     """
     Parameters of a state estimation and of an observability analysis.
 
-    Please check the PowSyBl state estimation documentation for detailed information.
+    The parameters are first read from your configuration file, then overridden with the constructor arguments.
+    A provider may not support every value of a parameter. Please check the documentation of your provider.
 
     .. currentmodule:: pypowsybl.stateestimation
 
     Args:
-        voltage_init_mode: the voltages that the estimation starts from.
-            ``UNIFORM_VALUES``: a magnitude of 1 per unit and an angle of 0 at every bus.
-            ``PREVIOUS_VALUES``: the voltages that the network holds.
-            ``DC_VALUES``: the angles of a DC load flow, with magnitudes of 1 per unit.
-        zero_injection_mode: the handling of a bus without equipment that injects power, such as a generator
-            or a load. Such a bus injects no power. A shunt compensator does not count as such equipment.
-            ``IGNORED``: the estimation does not use this information.
-            ``HIGH_CONFIDENCE_MEASUREMENT``: the estimation adds a measurement of value zero with a very small
-            standard deviation.
-            ``EQUALITY_CONSTRAINT``: the estimation enforces an injection of exactly zero.
-            The OpenLoadFlow provider does not support ``EQUALITY_CONSTRAINT`` and raises an error for it.
+        voltage_init_mode: the voltages that the estimation starts from, see :class:`VoltageInitMode`.
+        zero_injection_mode: the handling of a bus that has no generator, load or other equipment that injects
+            power, see :class:`ZeroInjectionMode`. The injection of such a bus is zero.
         bus_injection_policy: the handling of a bus where some of the equipment that injects power has no
-            power measurement.
-            ``REQUIRE_ALL_METERED``: the power measurements of a bus are used only when all this equipment has one.
-            ``SUM_METERED``: the power measurements of a bus are summed, and equipment without a measurement
-            counts as zero.
-        duplicate_measurement_policy: the handling of several measurements of the same quantity at the same place.
-            ``MERGE_INVERSE_VARIANCE``: the measurements are merged into one, weighted by the inverse of their
-            variances.
-            ``KEEP_ALL``: each measurement is used separately.
-            ``THROW``: the estimation raises an error.
+            power measurement, see :class:`BusInjectionPolicy`.
+        duplicate_measurement_policy: the handling of several measurements of the same quantity at the same
+            place, see :class:`DuplicateMeasurementPolicy`.
         unobservable_policy: the handling of a synchronous component that the measurements do not make fully
-            observable.
-            ``THROW``: the estimation raises an error.
-            ``SKIP_COMPONENT``: the component is not estimated, and its status is ``UNOBSERVABLE``.
-            ``ESTIMATE_OBSERVABLE_ISLANDS``: each observable island of the component is estimated separately.
-        component_mode: the synchronous components that are estimated.
-            ``MAIN_CONNECTED``: every synchronous component of the main connected component.
-            ``ALL``: every synchronous component of the network.
-            ``MAIN_SYNCHRONOUS``: the main synchronous component only.
+            observable, see :class:`UnobservablePolicy`.
+        component_mode: the synchronous components that are estimated, see :class:`ComponentMode`.
         relative_standard_deviation_floor: the lowest standard deviation of a measurement, as a fraction of the
-            absolute value of the measurement. Zero applies no floor.
-        residual_threshold: the absolute value of the normalized residual above which a measurement is flagged.
-        write_results_to_network: whether the estimated state is written to the network.
+            absolute value of the measurement. Zero applies no floor. A negative value raises an error.
+        residual_threshold: the absolute value of the normalized residual above which the column
+            ``residual_above_threshold`` of the measurement results is true. The value must be positive.
+        write_results_to_network: whether the estimated voltages and flows are written to the network.
+            The write first removes the voltages and the flows that are stored in the network, also when
+            the estimation fails.
         provider_parameters: the parameters of the provider, as a dictionary of names and values.
             The values are strings. Use :func:`get_provider_parameters_names` to list the names.
     """

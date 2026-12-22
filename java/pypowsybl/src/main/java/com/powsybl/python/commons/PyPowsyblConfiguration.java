@@ -8,13 +8,14 @@ package com.powsybl.python.commons;
 public final class PyPowsyblConfiguration {
 
     private static final String OPEN_LOAD_FLOW = "OpenLoadFlow";
+    private static final String OPEN_STATE_ESTIMATION = "OpenStateEstimation";
 
     private static boolean readConfig = true;
     private static String defaultLoadFlowProvider = OPEN_LOAD_FLOW;
     private static String defaultSecurityAnalysisProvider = OPEN_LOAD_FLOW;
     private static String defaultSensitivityAnalysisProvider = OPEN_LOAD_FLOW;
     private static String defaultShortCircuitAnalysisProvider = "";
-    private static String defaultStateEstimationProvider = OPEN_LOAD_FLOW;
+    private static String defaultStateEstimationProvider = OPEN_STATE_ESTIMATION;
     private static final String DEFAULT_DYNAMIC_SIMULATION_PROVIDER = "Dynawo";
 
     private PyPowsyblConfiguration() {

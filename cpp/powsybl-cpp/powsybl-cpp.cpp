@@ -2214,6 +2214,10 @@ SeriesArray* getStateEstimationComponentResults(const JavaHandle& stateEstimatio
     return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationComponentResults, stateEstimationResult));
 }
 
+SeriesArray* getStateEstimationBusResults(const JavaHandle& stateEstimationResult) {
+    return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationBusResults, stateEstimationResult));
+}
+
 SeriesArray* getStateEstimationMeasurementResults(const JavaHandle& stateEstimationResult) {
     return new SeriesArray(PowsyblCaller::get()->callJava<array*>(::getStateEstimationMeasurementResults, stateEstimationResult));
 }
